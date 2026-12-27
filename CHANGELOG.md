@@ -8,7 +8,7 @@ All notable changes to SAGE are documented in this file.
 - Added database migration `002_multi_provider.sql` expanding `model_configurations` (`provider_type`, `secret_ref`, `capabilities_json`, `provider_config_json`) and adding `agent_model_assignments`.
 - Implemented provider adapters (`OllamaProvider`, `OpenAICompatibleProvider` for OpenAI / llama.cpp / LM Studio / vLLM / generic endpoints, `AnthropicProvider`, and `GeminiProvider`) with explicit `ProviderCapabilities` and `ProviderError` retryability classification.
 - Updated `ModelService`, `/api/v1/models` (`/providers`, `/{id}/discover`, `/assignments`), `SageWorker`, and `HarnessRunner` for per-agent model assignment, secret-ref API key storage, and fail-fast handling on authentication/connection errors.
-- Redesigned `/models` into **AI Providers** with provider tabs and SVG icons (including Docker & Podman deployment indicators), live connection testing, model discovery, iOS-style `Switch` toggles, and per-agent model assignment.
+- Integrated **AI Providers** and **API & Connection** into tabbed **Settings** (`/settings`, with `/models` redirecting cleanly), moved **Settings** and the **Theme** icon button (dark/light mode) to the bottom of a collapsible icons-only sidebar, and moved the project detail workspace to `/projects/[id]`.
 - Replaced the top app bar with a unified **Workspace & Problem** popover switcher at the bottom of the sidebar (with keyboard navigation and search above 7 problems), moved **New Problem** to a bottom-right floating action button, extracted `NewProjectDialog`, and cleaned up the **Dashboard** and **Projects** tables.
 
 ### Phase 6 — Web Interface (SvelteKit + TypeScript + Bun)

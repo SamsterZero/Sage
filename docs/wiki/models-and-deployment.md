@@ -6,7 +6,7 @@ SAGE decouples agent orchestration from any single inference vendor. All three a
 
 ```mermaid
 flowchart LR
-    UI["AI Providers Page (/models)"]
+    UI["Settings -> AI Providers (/settings)"]
     API["FastAPI (/api/v1/models)"]
     SQL["SQLite (model_configurations + agent_model_assignments)"]
     SEC["SecretResolver (/run/secrets, env, OS keyring)"]
