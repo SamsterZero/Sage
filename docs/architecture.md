@@ -21,10 +21,10 @@ Sage/
 ├── docs/
 │   └── architecture.md
 ├── deploy/
-│   ├── Dockerfile.api
-│   ├── Dockerfile.worker
-│   ├── Dockerfile.ui
-│   └── docker-compose.yml
+│   ├── Containerfile.api
+│   ├── Containerfile.worker
+│   ├── Containerfile.ui
+│   └── compose.yaml
 ├── src/sage/
 │   ├── core/          # Config, structured logging, hashing, secret resolution, auth
 │   ├── domain/        # Pydantic v2 entities, enums, and versioned agent contracts
@@ -115,10 +115,10 @@ model_configurations ──< analysis_runs (ON DELETE SET NULL)
 - **Never store secrets in SQLite:** `integration_configurations.config_json` must never contain API keys, passwords, bearer tokens, or credentials.
 - **Secret references only:** `integration_configurations.secret_ref` stores an opaque reference key (e.g., `sage/integrations/<id>/api_key` or `MOM_WEBHOOK_TOKEN`).
 - **Resolution order (implemented in `sage.core.security.SecretResolver` in Phase 1):**
-  1. **Container secrets:** `/run/secrets/<secret_ref>` (Docker Compose `secrets:` mount).
+  1. **Container secrets:** `/run/secrets/<secret_ref>` (Podman/Compose `secrets:` mount).
   2. **Environment variables:** Environment variable matching `secret_ref` (or `SAGE_SECRET_<NORMALIZED_REF>`).
   3. **OS Keyring (local personal use):** Python `keyring` backend (GNOME Keyring / macOS Keychain / Windows Credential Manager) when a local keyring is available.
-- **Container guidance:** In Docker Compose, supply integration secrets via Docker `secrets:` or `.env` / environment injection to `sage-api` and `sage-worker`. Never bake secrets into images or log resolved secret values.
+- **Container guidance:** Use Podman (`podman-compose` / `podman compose`) with OCI-compatible `Containerfile.*` and `compose.yaml` (also compatible with Docker Compose). Supply integration secrets via `podman secret` / Compose `secrets:` or `.env` / environment injection to `sage-api` and `sage-worker`. Never bake secrets into images or log resolved secret values.
 
 ---
 
