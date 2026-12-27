@@ -13,7 +13,7 @@
 
 	async function openProject(id: string) {
 		appStore.selectProject(id);
-		await goto('/workspace');
+		await goto(`/projects/${id}`);
 	}
 
 	async function setStatus(id: string, status: ProjectStatus) {

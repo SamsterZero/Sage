@@ -119,7 +119,7 @@
 			);
 			resetForm();
 			open = false;
-			await goto('/workspace');
+			await goto(`/projects/${res.project.id}`);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to create problem';
 			toast.error(error);

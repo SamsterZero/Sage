@@ -48,7 +48,15 @@
 		</div>
 
 		{#each primaryNav as item (item.href)}
-			<a href={item.href} class={['nav-link', page.url.pathname === item.href && 'active']}>
+			<a
+				href={item.href}
+				class={[
+					'nav-link',
+					(item.href === '/'
+						? page.url.pathname === '/'
+						: page.url.pathname.startsWith(item.href)) && 'active'
+				]}
+			>
 				<item.icon class="h-4 w-4 shrink-0" />
 				<span>{item.label}</span>
 			</a>
@@ -97,7 +105,7 @@
 	</div>
 </div>
 
-{#if page.url.pathname !== '/workspace'}
+{#if !page.url.pathname.startsWith('/projects/')}
 	<button
 		type="button"
 		class="group fixed right-6 bottom-6 z-40 inline-flex h-12 items-center rounded-full bg-[var(--accent-strong)] px-3.5 text-sm font-semibold text-white shadow-xl transition-all duration-300 ease-out hover:bg-[var(--accent)] hover:px-5 focus-visible:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"

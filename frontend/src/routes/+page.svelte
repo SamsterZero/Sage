@@ -40,7 +40,7 @@
 
 	async function openProblem(projectId: string) {
 		appStore.selectProject(projectId);
-		await goto('/workspace');
+		await goto(`/projects/${projectId}`);
 	}
 
 	function badgeVariant(status: string): 'default' | 'ok' | 'warn' | 'danger' {
@@ -94,7 +94,10 @@
 				<span>Evidence Sources</span>
 			</div>
 			<h2 style="margin-top: 0.4rem;">{loadingSummary ? '—' : sources.length}</h2>
-			<a class="row muted" href="/workspace">
+			<a
+				class="row muted"
+				href={appStore.activeProject ? `/projects/${appStore.activeProject.id}` : '/projects'}
+			>
 				<span>View or add evidence</span>
 				<ArrowRight class="h-3.5 w-3.5" />
 			</a>
@@ -105,7 +108,10 @@
 				<span>Analysis Runs</span>
 			</div>
 			<h2 style="margin-top: 0.4rem;">{loadingSummary ? '—' : runs.length}</h2>
-			<a class="row muted" href="/workspace">
+			<a
+				class="row muted"
+				href={appStore.activeProject ? `/projects/${appStore.activeProject.id}` : '/projects'}
+			>
 				<span>Review stages & approvals</span>
 				<ArrowRight class="h-3.5 w-3.5" />
 			</a>
