@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { Bot, Play, X } from '@lucide/svelte';
+	import { Bot, Play } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import ArtifactPanel from '$lib/components/ArtifactPanel.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
+	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import { statusBadgeClass } from '$lib/diff';
 	import { appStore } from '$lib/state.svelte';
 	import type {
@@ -23,7 +24,7 @@
 	let approvals = $state<Approval[]>([]);
 	let modelConfigId = $state('');
 	let autoAdvance = $state(false);
-	let showStartForm = $state(false);
+	let openStartDialog = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -91,7 +92,7 @@
 				auto_advance: autoAdvance
 			});
 			selectedRunId = run.id;
-			showStartForm = false;
+			openStartDialog = false;
 			await loadProjectRuns(pid);
 			toast.success('Analysis run queued');
 		} catch (err) {
@@ -106,12 +107,14 @@
 		if (!activeRun) return;
 		await appStore.client.cancelAnalysis(activeRun.id);
 		if (appStore.activeProject) await loadProjectRuns(appStore.activeProject.id);
+		toast.success('Analysis run cancelled');
 	}
 
 	async function rollback(stage: AnalysisStage) {
 		if (!activeRun) return;
 		await appStore.client.rollbackAnalysis(activeRun.id, stage);
 		if (appStore.activeProject) await loadProjectRuns(appStore.activeProject.id);
+		toast.success(`Rolled back to ${stage}`);
 	}
 
 	async function handleRevise(artifactId: string, content: Record<string, unknown>) {
@@ -140,18 +143,9 @@
 		<Bot class="h-6 w-6 text-teal-400" />
 		Analysis
 	</h1>
-	<Button
-		variant={showStartForm ? 'secondary' : 'default'}
-		size="sm"
-		onclick={() => (showStartForm = !showStartForm)}
-	>
-		{#if showStartForm}
-			<X class="h-4 w-4" />
-			Close
-		{:else}
-			<Play class="h-4 w-4" />
-			New Analysis Run
-		{/if}
+	<Button size="sm" onclick={() => (openStartDialog = true)} disabled={!appStore.activeProject}>
+		<Play class="h-4 w-4" />
+		New Analysis Run
 	</Button>
 </div>
 
@@ -159,31 +153,41 @@
 	<div class="error-banner">{error}</div>
 {/if}
 
-{#if showStartForm || runs.length === 0}
-	<form class="card stack" onsubmit={startRun}>
-		<h2>Start New Analysis Run</h2>
-		<div class="grid-2">
-			<label>
-				Model Configuration
-				<select bind:value={modelConfigId}>
-					<option value="">Default Model</option>
-					{#each models as m (m.id)}
-						<option value={m.id}>{m.name} ({m.model_identifier})</option>
-					{/each}
-				</select>
-			</label>
-			<label style="flex-direction: row; align-items: center; gap: 0.5rem; padding-top: 1.3rem;">
-				<input type="checkbox" bind:checked={autoAdvance} />
-				<span>Auto-advance past approval gates</span>
-			</label>
-		</div>
-		<div>
+<Dialog
+	bind:open={openStartDialog}
+	title="Start New Analysis Run"
+	description="Queue the sequential Problem Analyst → Solution Architect → Implementation Planner pipeline."
+>
+	<form class="stack" onsubmit={startRun}>
+		<label>
+			Model Configuration
+			<select bind:value={modelConfigId}>
+				<option value="">Default Model</option>
+				{#each models as m (m.id)}
+					<option value={m.id}>{m.name} ({m.model_identifier})</option>
+				{/each}
+			</select>
+		</label>
+		<label style="flex-direction: row; align-items: center; gap: 0.5rem;">
+			<input type="checkbox" bind:checked={autoAdvance} />
+			<span>Auto-advance past approval gates</span>
+		</label>
+		<div class="row" style="justify-content: flex-end;">
+			<Button variant="secondary" onclick={() => (openStartDialog = false)}>Cancel</Button>
 			<button type="submit" disabled={busy || !appStore.activeProject}>Queue Analysis Run</button>
 		</div>
 	</form>
-{/if}
+</Dialog>
 
-{#if runs.length > 0}
+{#if runs.length === 0}
+	<div class="card row" style="justify-content: space-between;">
+		<p class="muted" style="margin: 0;">No analysis runs yet for this project.</p>
+		<Button size="sm" onclick={() => (openStartDialog = true)} disabled={!appStore.activeProject}>
+			<Play class="h-4 w-4" />
+			Start First Analysis
+		</Button>
+	</div>
+{:else}
 	<div class="card stack">
 		<div class="row" style="justify-content: space-between;">
 			<label style="min-width: 260px;">

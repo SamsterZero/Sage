@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { FolderKanban, Plus, X } from '@lucide/svelte';
+	import { FolderKanban, Plus } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
+	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import { projectCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Client, ProjectStatus } from '$lib/types';
@@ -10,7 +11,7 @@
 	let name = $state('');
 	let description = $state('');
 	let clientId = $state('');
-	let showCreate = $state(false);
+	let openCreate = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -50,7 +51,7 @@
 			});
 			name = '';
 			description = '';
-			showCreate = false;
+			openCreate = false;
 			appStore.selectProject(proj.id);
 			await appStore.refreshContext();
 			toast.success(`Project "${proj.name}" created`);
@@ -66,8 +67,10 @@
 		try {
 			await appStore.client.updateProject(id, { status });
 			await appStore.refreshContext();
+			toast.success(`Project marked ${status}`);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to update project';
+			toast.error(error);
 		}
 	}
 
@@ -75,8 +78,10 @@
 		try {
 			await appStore.client.deleteProject(id);
 			await appStore.refreshContext();
+			toast.success('Project deleted');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to delete project';
+			toast.error(error);
 		}
 	}
 </script>
@@ -86,18 +91,9 @@
 		<FolderKanban class="h-6 w-6 text-teal-400" />
 		Projects
 	</h1>
-	<Button
-		variant={showCreate ? 'secondary' : 'default'}
-		size="sm"
-		onclick={() => (showCreate = !showCreate)}
-	>
-		{#if showCreate}
-			<X class="h-4 w-4" />
-			Close
-		{:else}
-			<Plus class="h-4 w-4" />
-			New Project
-		{/if}
+	<Button size="sm" onclick={() => (openCreate = true)} disabled={!appStore.activeWorkspace}>
+		<Plus class="h-4 w-4" />
+		New Project
 	</Button>
 </div>
 
@@ -105,38 +101,46 @@
 	<div class="error-banner">{error}</div>
 {/if}
 
-{#if showCreate || appStore.projects.length === 0}
-	<form class="card stack" onsubmit={create}>
-		<h2>New Project</h2>
-		<div class="grid-2">
-			<label>
-				Project Name
-				<input type="text" bind:value={name} required placeholder="Invoice Reconciliation" />
-			</label>
-			<label>
-				Client (optional)
-				<select bind:value={clientId}>
-					<option value="">Personal / Unassigned</option>
-					{#each clients as c (c.id)}
-						<option value={c.id}>{c.name}</option>
-					{/each}
-				</select>
-			</label>
-		</div>
+<Dialog
+	bind:open={openCreate}
+	title="New Project"
+	description="Create a problem-solving project in the active workspace."
+>
+	<form class="stack" onsubmit={create}>
+		<label>
+			Project Name
+			<input type="text" bind:value={name} required placeholder="Invoice Reconciliation" />
+		</label>
+		<label>
+			Client (optional)
+			<select bind:value={clientId}>
+				<option value="">Personal / Unassigned</option>
+				{#each clients as c (c.id)}
+					<option value={c.id}>{c.name}</option>
+				{/each}
+			</select>
+		</label>
 		<label>
 			Description
 			<textarea bind:value={description} placeholder="Scope and goals..."></textarea>
 		</label>
-		<div>
+		<div class="row" style="justify-content: flex-end;">
+			<Button variant="secondary" onclick={() => (openCreate = false)}>Cancel</Button>
 			<button type="submit" disabled={busy || !appStore.activeWorkspace}>Create Project</button>
 		</div>
 	</form>
-{/if}
+</Dialog>
 
 <div class="card">
 	<h2>Workspace Projects</h2>
 	{#if appStore.projects.length === 0}
-		<p class="muted">No projects in this workspace yet. Create one above to begin.</p>
+		<div class="stack" style="align-items: flex-start;">
+			<p class="muted">No projects in this workspace yet.</p>
+			<Button size="sm" onclick={() => (openCreate = true)} disabled={!appStore.activeWorkspace}>
+				<Plus class="h-4 w-4" />
+				Create First Project
+			</Button>
+		</div>
 	{:else}
 		<table>
 			<thead>

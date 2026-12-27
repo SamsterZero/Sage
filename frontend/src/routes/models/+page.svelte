@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { Cpu, Plus, X } from '@lucide/svelte';
+	import { Cpu, Plus } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
+	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import { modelCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { ModelConfiguration, ModelHealth, RuntimeMode } from '$lib/types';
@@ -15,7 +16,7 @@
 	let modelIdentifier = $state('qwen3:4b');
 	let contextWindow = $state(8192);
 	let isDefault = $state(false);
-	let showCreate = $state(false);
+	let openCreate = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -52,7 +53,7 @@
 		try {
 			await appStore.client.createModel(parsed.data);
 			name = '';
-			showCreate = false;
+			openCreate = false;
 			await load();
 			toast.success('Model configuration saved');
 		} catch (err) {
@@ -85,8 +86,10 @@
 		try {
 			const h = await appStore.client.pullModel(id);
 			healthMap = { ...healthMap, [id]: h };
+			toast.success(h.detail);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Model pull failed';
+			toast.error(error);
 		} finally {
 			busy = false;
 		}
@@ -95,11 +98,13 @@
 	async function setDefault(id: string) {
 		await appStore.client.updateModel(id, { is_default: true });
 		await load();
+		toast.success('Default model updated');
 	}
 
 	async function remove(id: string) {
 		await appStore.client.deleteModel(id);
 		await load();
+		toast.success('Model configuration deleted');
 	}
 </script>
 
@@ -108,18 +113,9 @@
 		<Cpu class="h-6 w-6 text-teal-400" />
 		Model Settings
 	</h1>
-	<Button
-		variant={showCreate ? 'secondary' : 'default'}
-		size="sm"
-		onclick={() => (showCreate = !showCreate)}
-	>
-		{#if showCreate}
-			<X class="h-4 w-4" />
-			Close
-		{:else}
-			<Plus class="h-4 w-4" />
-			Add Model
-		{/if}
+	<Button size="sm" onclick={() => (openCreate = true)}>
+		<Plus class="h-4 w-4" />
+		Add Model
 	</Button>
 </div>
 
@@ -127,14 +123,17 @@
 	<div class="error-banner">{error}</div>
 {/if}
 
-{#if showCreate || models.length === 0}
-	<form class="card stack" onsubmit={create}>
-		<h2>Add Model Configuration</h2>
-		<div class="grid-3">
-			<label>
-				Name
-				<input type="text" bind:value={name} required placeholder="Local Qwen3 4B" />
-			</label>
+<Dialog
+	bind:open={openCreate}
+	title="Add Model Configuration"
+	description="Configure an external or SAGE-managed Ollama runtime."
+>
+	<form class="stack" onsubmit={create}>
+		<label>
+			Name
+			<input type="text" bind:value={name} required placeholder="Local Qwen3 4B" />
+		</label>
+		<div class="grid-2">
 			<label>
 				Runtime Mode
 				<select bind:value={runtimeMode}>
@@ -143,27 +142,28 @@
 				</select>
 			</label>
 			<label>
-				Endpoint
-				<input type="url" bind:value={endpoint} required />
-			</label>
-			<label>
-				Model Identifier
-				<input type="text" bind:value={modelIdentifier} required />
-			</label>
-			<label>
 				Context Window
 				<input type="number" bind:value={contextWindow} min="512" required />
 			</label>
-			<label style="flex-direction: row; align-items: center; gap: 0.5rem; padding-top: 1.3rem;">
-				<input type="checkbox" bind:checked={isDefault} />
-				<span>Set as default</span>
-			</label>
 		</div>
-		<div>
+		<label>
+			Endpoint
+			<input type="url" bind:value={endpoint} required />
+		</label>
+		<label>
+			Model Identifier
+			<input type="text" bind:value={modelIdentifier} required />
+		</label>
+		<label style="flex-direction: row; align-items: center; gap: 0.5rem;">
+			<input type="checkbox" bind:checked={isDefault} />
+			<span>Set as default</span>
+		</label>
+		<div class="row" style="justify-content: flex-end;">
+			<Button variant="secondary" onclick={() => (openCreate = false)}>Cancel</Button>
 			<button type="submit" disabled={busy}>Save Configuration</button>
 		</div>
 	</form>
-{/if}
+</Dialog>
 
 <div class="card stack">
 	<h2>Configured Models</h2>

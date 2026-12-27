@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { FileText, Plus, Search, Upload, X } from '@lucide/svelte';
+	import { FileText, Plus, Search, Upload } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
+	import Sheet from '$lib/components/ui/Sheet.svelte';
 	import { statusBadgeClass } from '$lib/diff';
 	import { manualSourceSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
@@ -16,7 +17,10 @@
 	let searchHits = $state<SourceSearchHit[]>([]);
 	let selectedChunks = $state<SourceChunk[]>([]);
 	let selectedSourceName = $state('');
-	let activeComposer = $state<'none' | 'manual' | 'upload'>('none');
+
+	let openManualDrawer = $state(false);
+	let openUploadDrawer = $state(false);
+	let openChunksDrawer = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -55,7 +59,7 @@
 		try {
 			await appStore.client.ingestManualSource(pid, parsed.data);
 			manualContent = '';
-			activeComposer = 'none';
+			openManualDrawer = false;
 			await loadSources(pid);
 			toast.success('Problem description ingested');
 		} catch (err) {
@@ -79,7 +83,7 @@
 				uploadType ? (uploadType as SourceType) : undefined
 			);
 			uploadFile = null;
-			activeComposer = 'none';
+			openUploadDrawer = false;
 			await loadSources(pid);
 			toast.success('Document ingested and indexed');
 		} catch (err) {
@@ -99,12 +103,14 @@
 			searchHits = await appStore.client.searchSources(pid, searchQuery.trim());
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Search failed';
+			toast.error(error);
 		}
 	}
 
 	async function inspectChunks(src: Source) {
 		selectedSourceName = src.name;
 		selectedChunks = await appStore.client.listSourceChunks(src.id);
+		openChunksDrawer = true;
 	}
 
 	async function removeSource(id: string) {
@@ -112,6 +118,7 @@
 		if (!pid) return;
 		await appStore.client.deleteSource(id);
 		await loadSources(pid);
+		toast.success('Source deleted');
 	}
 </script>
 
@@ -122,30 +129,21 @@
 	</h1>
 	<div class="row">
 		<Button
-			variant={activeComposer === 'manual' ? 'secondary' : 'default'}
 			size="sm"
-			onclick={() => (activeComposer = activeComposer === 'manual' ? 'none' : 'manual')}
+			onclick={() => (openManualDrawer = true)}
+			disabled={!appStore.activeProject}
 		>
-			{#if activeComposer === 'manual'}
-				<X class="h-4 w-4" />
-				Close
-			{:else}
-				<Plus class="h-4 w-4" />
-				Add Problem Description
-			{/if}
+			<Plus class="h-4 w-4" />
+			Add Problem Description
 		</Button>
 		<Button
 			variant="secondary"
 			size="sm"
-			onclick={() => (activeComposer = activeComposer === 'upload' ? 'none' : 'upload')}
+			onclick={() => (openUploadDrawer = true)}
+			disabled={!appStore.activeProject}
 		>
-			{#if activeComposer === 'upload'}
-				<X class="h-4 w-4" />
-				Close
-			{:else}
-				<Upload class="h-4 w-4" />
-				Upload Document / MOM
-			{/if}
+			<Upload class="h-4 w-4" />
+			Upload Document / MOM
 		</Button>
 	</div>
 </div>
@@ -154,26 +152,38 @@
 	<div class="error-banner">{error}</div>
 {/if}
 
-{#if activeComposer === 'manual' || (sources.length === 0 && activeComposer === 'none')}
-	<form class="card stack" onsubmit={submitManual}>
-		<h2>Enter Problem Description</h2>
+<Sheet
+	bind:open={openManualDrawer}
+	title="Enter Problem Description"
+	description="Add a manual problem statement or notes for the active project."
+>
+	<form class="stack" onsubmit={submitManual}>
 		<label>
 			Title
 			<input type="text" bind:value={manualName} required />
 		</label>
 		<label>
 			Description
-			<textarea bind:value={manualContent} required placeholder="Describe the business problem..."></textarea>
+			<textarea
+				bind:value={manualContent}
+				required
+				style="min-height: 220px;"
+				placeholder="Describe the business problem..."
+			></textarea>
 		</label>
-		<div>
+		<div class="row" style="justify-content: flex-end;">
+			<Button variant="secondary" onclick={() => (openManualDrawer = false)}>Cancel</Button>
 			<button type="submit" disabled={busy || !appStore.activeProject}>Save Description</button>
 		</div>
 	</form>
-{/if}
+</Sheet>
 
-{#if activeComposer === 'upload'}
-	<form class="card stack" onsubmit={submitUpload}>
-		<h2>Upload Document or MOM Transcript</h2>
+<Sheet
+	bind:open={openUploadDrawer}
+	title="Upload Document or MOM Transcript"
+	description="Supported: MOM JSON, MOM Markdown, Markdown, PDF, DOCX, and TXT."
+>
+	<form class="stack" onsubmit={submitUpload}>
 		<label>
 			File (.json, .md, .pdf, .docx, .txt)
 			<input
@@ -195,13 +205,31 @@
 				<option value="docx">DOCX Document</option>
 			</select>
 		</label>
-		<div>
+		<div class="row" style="justify-content: flex-end;">
+			<Button variant="secondary" onclick={() => (openUploadDrawer = false)}>Cancel</Button>
 			<button type="submit" disabled={busy || !uploadFile || !appStore.activeProject}>
 				Upload & Ingest
 			</button>
 		</div>
 	</form>
-{/if}
+</Sheet>
+
+<Sheet
+	bind:open={openChunksDrawer}
+	title={`Chunks: ${selectedSourceName}`}
+	description="Extracted segments and provenance metadata."
+>
+	<div class="stack">
+		{#each selectedChunks as c (c.id)}
+			<div class="card" style="background: var(--bg);">
+				<div class="muted">
+					#{c.chunk_index} · {JSON.stringify(c.location)} · ~{c.token_estimate} tokens
+				</div>
+				<p style="margin: 0.35rem 0 0; white-space: pre-wrap;">{c.content}</p>
+			</div>
+		{/each}
+	</div>
+</Sheet>
 
 <form class="card stack" onsubmit={runSearch}>
 	<h2 class="row">
@@ -236,7 +264,13 @@
 <div class="card">
 	<h2>Project Sources ({sources.length})</h2>
 	{#if sources.length === 0}
-		<p class="muted">No sources ingested yet.</p>
+		<div class="row">
+			<p class="muted" style="margin: 0;">No sources ingested yet.</p>
+			<Button size="sm" onclick={() => (openManualDrawer = true)} disabled={!appStore.activeProject}>
+				<Plus class="h-4 w-4" />
+				Add Problem Description
+			</Button>
+		</div>
 	{:else}
 		<table>
 			<thead>
@@ -263,15 +297,3 @@
 		</table>
 	{/if}
 </div>
-
-{#if selectedChunks.length > 0}
-	<div class="card stack">
-		<h2>Chunks: {selectedSourceName}</h2>
-		{#each selectedChunks as c (c.id)}
-			<div class="card" style="background: var(--bg);">
-				<div class="muted">#{c.chunk_index} · {JSON.stringify(c.location)} · ~{c.token_estimate} tokens</div>
-				<p style="margin: 0.35rem 0 0; white-space: pre-wrap;">{c.content}</p>
-			</div>
-		{/each}
-	</div>
-{/if}

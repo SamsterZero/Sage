@@ -1,13 +1,14 @@
 <script lang="ts">
-	import { Layers, Plus, X } from '@lucide/svelte';
+	import { Layers, Plus } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
+	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import { workspaceCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 
 	let name = $state('');
 	let slug = $state('');
-	let showCreate = $state(false);
+	let openCreate = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -28,7 +29,7 @@
 			});
 			name = '';
 			slug = '';
-			showCreate = false;
+			openCreate = false;
 			appStore.selectWorkspace(ws.id);
 			await appStore.refreshContext();
 			toast.success(`Workspace "${ws.name}" created`);
@@ -45,8 +46,10 @@
 		try {
 			await appStore.client.deleteWorkspace(id);
 			await appStore.refreshContext();
+			toast.success('Workspace deleted');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to delete workspace';
+			toast.error(error);
 		}
 	}
 </script>
@@ -56,18 +59,9 @@
 		<Layers class="h-6 w-6 text-teal-400" />
 		Workspaces
 	</h1>
-	<Button
-		variant={showCreate ? 'secondary' : 'default'}
-		size="sm"
-		onclick={() => (showCreate = !showCreate)}
-	>
-		{#if showCreate}
-			<X class="h-4 w-4" />
-			Close
-		{:else}
-			<Plus class="h-4 w-4" />
-			New Workspace
-		{/if}
+	<Button size="sm" onclick={() => (openCreate = true)}>
+		<Plus class="h-4 w-4" />
+		New Workspace
 	</Button>
 </div>
 
@@ -75,24 +69,26 @@
 	<div class="error-banner">{error}</div>
 {/if}
 
-{#if showCreate}
-	<form class="card stack" onsubmit={create}>
-		<h2>Create Workspace</h2>
-		<div class="grid-2">
-			<label>
-				Name
-				<input type="text" bind:value={name} required placeholder="Freelance Clients" />
-			</label>
-			<label>
-				Slug (optional)
-				<input type="text" bind:value={slug} placeholder="freelance-clients" />
-			</label>
-		</div>
-		<div>
+<Dialog
+	bind:open={openCreate}
+	title="New Workspace"
+	description="Isolate personal problem-solving from freelance client engagements."
+>
+	<form class="stack" onsubmit={create}>
+		<label>
+			Name
+			<input type="text" bind:value={name} required placeholder="Freelance Clients" />
+		</label>
+		<label>
+			Slug (optional)
+			<input type="text" bind:value={slug} placeholder="freelance-clients" />
+		</label>
+		<div class="row" style="justify-content: flex-end;">
+			<Button variant="secondary" onclick={() => (openCreate = false)}>Cancel</Button>
 			<button type="submit" disabled={busy}>Create Workspace</button>
 		</div>
 	</form>
-{/if}
+</Dialog>
 
 <div class="card">
 	<h2>All Workspaces</h2>
