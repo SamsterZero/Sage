@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request, status
 
 from sage.core.config import Settings
+from sage.services.analysis_service import AnalysisService
 from sage.services.model_service import ModelService
 from sage.services.source_service import SourceService
 from sage.services.workspace_service import ClientService, ProjectService, WorkspaceService
@@ -19,6 +20,13 @@ from sage.storage.sqlite.repos import (
     SQLiteProjectRepository,
     SQLiteSourceRepository,
     SQLiteWorkspaceRepository,
+)
+from sage.storage.sqlite.workflow_repos import (
+    SQLiteAgentArtifactRepository,
+    SQLiteAgentExecutionRepository,
+    SQLiteAnalysisRunRepository,
+    SQLiteApprovalRepository,
+    SQLiteDecisionRepository,
 )
 
 
@@ -91,4 +99,16 @@ def get_model_service(
     return ModelService(
         SQLiteModelConfigRepository(db),
         allowed_hosts=settings.resolved_allowed_model_hosts(),
+    )
+
+
+def get_analysis_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> AnalysisService:
+    return AnalysisService(
+        projects=SQLiteProjectRepository(db),
+        models=SQLiteModelConfigRepository(db),
+        runs=SQLiteAnalysisRunRepository(db),
+        executions=SQLiteAgentExecutionRepository(db),
+        artifacts=SQLiteAgentArtifactRepository(db),
+        approvals=SQLiteApprovalRepository(db),
+        decisions=SQLiteDecisionRepository(db),
     )
