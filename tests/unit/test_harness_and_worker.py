@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -22,18 +23,24 @@ from sage.domain.contracts import (
 from sage.domain.entities import AnalysisRun, ModelConfiguration, Project
 from sage.domain.enums import AgentName, AnalysisStage, ArtifactType, RunStatus
 from sage.providers.base import LLMMessage, LLMRequest, LLMResponse, ModelHealth
-from sage.storage.sqlite.connection import DatabaseManager
-from sage.storage.sqlite.repos import (
-    SQLiteModelConfigRepository,
-    SQLiteProjectRepository,
-    SQLiteWorkspaceRepository,
+from sage.storage.postgres.connection import PostgresDatabaseManager
+from sage.storage.postgres.repos import (
+    PostgresModelConfigRepository,
+    PostgresProjectRepository,
+    PostgresWorkspaceRepository,
 )
-from sage.storage.sqlite.workflow_repos import (
-    SQLiteAgentArtifactRepository,
-    SQLiteAgentExecutionRepository,
-    SQLiteAnalysisRunRepository,
+from sage.storage.postgres.workflow_repos import (
+    PostgresAgentArtifactRepository,
+    PostgresAgentExecutionRepository,
+    PostgresAnalysisRunRepository,
 )
 from sage.worker.main import SageWorker
+
+
+@pytest.fixture(autouse=True)
+def _require_postgres(postgres_test_url: str | None) -> None:
+    if not postgres_test_url:
+        pytest.skip("Requires PostgreSQL (testcontainers or SAGE_TEST_DATABASE_URL)")
 
 
 class _StubAgent:
@@ -84,20 +91,20 @@ class _ScriptedProvider:
 
 def _setup_project_and_run(
     tmp_path: Path, auto_advance: bool = False
-) -> tuple[DatabaseManager, str]:
-    db = DatabaseManager(tmp_path / "sage.db")
+) -> tuple[PostgresDatabaseManager, str]:
+    db = PostgresDatabaseManager(os.environ["SAGE_TEST_DATABASE_URL"])
     db.migrate()
-    db.seed_defaults(Settings(data_dir=tmp_path))
+    db.seed_defaults(Settings(data_dir=tmp_path, database_url=os.environ["SAGE_TEST_DATABASE_URL"]))
 
-    ws = SQLiteWorkspaceRepository(db).list_all()[0]
+    ws = PostgresWorkspaceRepository(db).list_all()[0]
     ts = utc_now_iso()
-    proj = SQLiteProjectRepository(db).create(
+    proj = PostgresProjectRepository(db).create(
         Project(id=new_id(), workspace_id=ws.id, name="Demo", created_at=ts, updated_at=ts)
     )
-    model = SQLiteModelConfigRepository(db).get_default()
+    model = PostgresModelConfigRepository(db).get_default()
     assert model is not None
 
-    run = SQLiteAnalysisRunRepository(db).create(
+    run = PostgresAnalysisRunRepository(db).create(
         AnalysisRun(
             id=new_id(),
             project_id=proj.id,
@@ -136,11 +143,11 @@ def test_worker_retries_validation_error_and_records_snapshot(tmp_path: Path) ->
     assert worker.run_once() is False
     assert provider.calls == 2
 
-    run = SQLiteAnalysisRunRepository(db).get(run_id)
+    run = PostgresAnalysisRunRepository(db).get(run_id)
     assert run is not None
     assert run.status == RunStatus.AWAITING_APPROVAL
 
-    execs = SQLiteAgentExecutionRepository(db).list_by_run(run_id)
+    execs = PostgresAgentExecutionRepository(db).list_by_run(run_id)
     assert len(execs) == 2
     assert execs[0].attempt == 1 and execs[0].status.value == "failed"
     assert execs[1].attempt == 2 and execs[1].status.value == "succeeded"
@@ -195,16 +202,16 @@ def test_worker_auto_advance_completes_all_stages(tmp_path: Path) -> None:
     assert worker.run_once() is True
     assert worker.run_once() is False
 
-    run = SQLiteAnalysisRunRepository(db).get(run_id)
+    run = PostgresAnalysisRunRepository(db).get(run_id)
     assert run is not None
     assert run.status == RunStatus.COMPLETED
     assert run.current_stage == AnalysisStage.FINAL_REVIEW
 
     # Verify normalized agent_execution_inputs links stage 2 -> stage 1 artifact
-    execs = SQLiteAgentExecutionRepository(db).list_by_run(run_id)
-    artifacts = SQLiteAgentArtifactRepository(db).list_by_run(run_id)
+    execs = PostgresAgentExecutionRepository(db).list_by_run(run_id)
+    artifacts = PostgresAgentArtifactRepository(db).list_by_run(run_id)
     assert len(artifacts) == 3
-    stage2_inputs = SQLiteAgentExecutionRepository(db).list_input_artifact_ids(execs[1].id)
+    stage2_inputs = PostgresAgentExecutionRepository(db).list_input_artifact_ids(execs[1].id)
     assert stage2_inputs == [artifacts[0].id]
 
     # Verify max_attempts failure marks run FAILED

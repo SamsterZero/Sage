@@ -13,7 +13,7 @@ from sage.api.deps import get_model_service
 from sage.core.config import Settings
 from sage.core.exceptions import ValidationError
 from sage.services.model_service import ModelService
-from sage.storage.sqlite.repos import SQLiteModelConfigRepository
+from sage.storage.postgres.repos import PostgresModelConfigRepository
 
 
 def test_models_crud_health_and_pull_api(tmp_path: Path) -> None:
@@ -29,7 +29,7 @@ def test_models_crud_health_and_pull_api(tmp_path: Path) -> None:
 
     with TestClient(app) as client:
         app.dependency_overrides[get_model_service] = lambda: ModelService(
-            SQLiteModelConfigRepository(app.state.db),
+            PostgresModelConfigRepository(app.state.db),
             transport=transport,
         )
 

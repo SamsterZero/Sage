@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import httpx
@@ -25,18 +26,23 @@ from sage.domain.enums import (
 from sage.providers.base import LLMMessage, LLMRequest
 from sage.providers.registry import create_provider
 from sage.services.model_service import ModelService
-from sage.storage.sqlite.connection import DatabaseManager
-from sage.storage.sqlite.repos import (
-    SQLiteAgentModelAssignmentRepository,
-    SQLiteModelConfigRepository,
-    SQLiteProjectRepository,
-    SQLiteWorkspaceRepository,
+from sage.storage.postgres.connection import PostgresDatabaseManager
+from sage.storage.postgres.repos import (
+    PostgresAgentModelAssignmentRepository,
+    PostgresModelConfigRepository,
+    PostgresProjectRepository,
+    PostgresWorkspaceRepository,
 )
-from sage.storage.sqlite.workflow_repos import (
-    SQLiteAgentExecutionRepository,
-    SQLiteAnalysisRunRepository,
+from sage.storage.postgres.workflow_repos import (
+    PostgresAgentExecutionRepository,
+    PostgresAnalysisRunRepository,
 )
 from sage.worker.main import SageWorker
+
+
+def _require_pg(postgres_test_url: str | None) -> None:
+    if not postgres_test_url:
+        pytest.skip("Requires PostgreSQL (testcontainers or SAGE_TEST_DATABASE_URL)")
 
 
 class _InMemorySecrets(SecretResolver):
@@ -211,21 +217,24 @@ def test_anthropic_and_gemini_adapters() -> None:
     assert gem_resp.content == '{"ok": 1}'
 
 
-def test_auth_and_connection_errors_do_not_retry_in_harness(tmp_path: Path) -> None:
-    db = DatabaseManager(tmp_path / "sage.db")
+def test_auth_and_connection_errors_do_not_retry_in_harness(
+    tmp_path: Path, postgres_test_url: str | None
+) -> None:
+    _require_pg(postgres_test_url)
+    db = PostgresDatabaseManager(os.environ["SAGE_TEST_DATABASE_URL"])
     db.migrate()
-    db.seed_defaults(Settings(data_dir=tmp_path))
+    db.seed_defaults(Settings(data_dir=tmp_path, database_url=os.environ["SAGE_TEST_DATABASE_URL"]))
 
-    ws = SQLiteWorkspaceRepository(db).list_all()[0]
+    ws = PostgresWorkspaceRepository(db).list_all()[0]
     from sage.domain.entities import AnalysisRun, Project
 
     ts = utc_now_iso()
-    project = SQLiteProjectRepository(db).create(
+    project = PostgresProjectRepository(db).create(
         Project(
             id=new_id(), workspace_id=ws.id, name="Auth Fail Test", created_at=ts, updated_at=ts
         )
     )
-    run = SQLiteAnalysisRunRepository(db).create(
+    run = PostgresAnalysisRunRepository(db).create(
         AnalysisRun(
             id=new_id(),
             project_id=project.id,
@@ -245,7 +254,7 @@ def test_auth_and_connection_errors_do_not_retry_in_harness(tmp_path: Path) -> N
 
     secrets = _InMemorySecrets()
     secrets.set_local_secret("bad_key", "wrong")
-    openai_cfg = SQLiteModelConfigRepository(db).create(
+    openai_cfg = PostgresModelConfigRepository(db).create(
         _cfg(
             ProviderType.OPENAI,
             endpoint="https://api.openai.com",
@@ -264,27 +273,30 @@ def test_auth_and_connection_errors_do_not_retry_in_harness(tmp_path: Path) -> N
     )
     assert worker.run_once() is True
     assert calls == 1  # Non-retryable auth failure must not retry 3 times
-    updated_run = SQLiteAnalysisRunRepository(db).get(run.id)
+    updated_run = PostgresAnalysisRunRepository(db).get(run.id)
     assert updated_run is not None
     assert updated_run.status == RunStatus.FAILED
     assert "authentication" in (updated_run.error_message or "")
 
-    execs = SQLiteAgentExecutionRepository(db).list_by_run(run.id)
+    execs = PostgresAgentExecutionRepository(db).list_by_run(run.id)
     assert len(execs) == 1
     assert execs[0].status == ExecutionStatus.FAILED
     assert openai_cfg.id
 
 
-def test_model_service_secret_redaction_and_agent_assignments(tmp_path: Path) -> None:
-    db = DatabaseManager(tmp_path / "sage.db")
+def test_model_service_secret_redaction_and_agent_assignments(
+    tmp_path: Path, postgres_test_url: str | None
+) -> None:
+    _require_pg(postgres_test_url)
+    db = PostgresDatabaseManager(os.environ["SAGE_TEST_DATABASE_URL"])
     db.migrate()
-    db.seed_defaults(Settings(data_dir=tmp_path))
+    db.seed_defaults(Settings(data_dir=tmp_path, database_url=os.environ["SAGE_TEST_DATABASE_URL"]))
 
     secrets = _InMemorySecrets()
     svc = ModelService(
-        SQLiteModelConfigRepository(db),
+        PostgresModelConfigRepository(db),
         secret_resolver=secrets,
-        assignments_repo=SQLiteAgentModelAssignmentRepository(db),
+        assignments_repo=PostgresAgentModelAssignmentRepository(db),
     )
 
     created = svc.create(

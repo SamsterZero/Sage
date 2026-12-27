@@ -26,7 +26,6 @@ from sage.storage.filestore import FileStore
 def test_settings_directories(tmp_path: Path) -> None:
     cfg = Settings(data_dir=tmp_path / "sage_data")
     cfg.ensure_directories()
-    assert cfg.resolved_db_path == tmp_path / "sage_data" / "sage.db"
     assert cfg.resolved_files_dir.is_dir()
     assert cfg.resolved_artifacts_dir.is_dir()
 
