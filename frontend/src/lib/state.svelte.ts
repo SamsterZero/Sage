@@ -1,4 +1,6 @@
 import { createSageClient } from './api';
+import { toUserErrorMessage } from './errors';
+import { logger } from './logger';
 import type { Client, Project, Workspace } from './types';
 
 const LS_API_URL = 'sage.apiUrl';
@@ -128,7 +130,11 @@ class SageAppStore {
 				this.projects = [];
 			}
 		} catch (err) {
-			this.error = err instanceof Error ? err.message : 'Failed to load SAGE context';
+			logger.error(
+				{ err: err instanceof Error ? err.message : String(err) },
+				'Failed to load SAGE context'
+			);
+			this.error = toUserErrorMessage(err, 'Failed to load SAGE context. Please try again.');
 		} finally {
 			this.loading = false;
 		}

@@ -8,6 +8,7 @@
 		Save,
 		XCircle
 	} from '@lucide/svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { toast } from 'svelte-sonner';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
@@ -83,8 +84,8 @@
 		let parsed: Record<string, unknown>;
 		try {
 			parsed = JSON.parse(editJson) as Record<string, unknown>;
-		} catch (err) {
-			localError = err instanceof Error ? err.message : 'Invalid JSON';
+		} catch {
+			localError = 'The JSON content is invalid. Check the syntax and try again.';
 			return;
 		}
 		busy = true;
@@ -94,7 +95,7 @@
 			selectedId = '';
 			toast.success('Saved new artifact revision');
 		} catch (err) {
-			localError = err instanceof Error ? err.message : 'Failed to save revision';
+			localError = toUserErrorMessage(err, 'Failed to save revision');
 			toast.error(localError);
 		} finally {
 			busy = false;
@@ -110,7 +111,7 @@
 			reviewerNotes = '';
 			toast.success(`Decision recorded: ${decision}`);
 		} catch (err) {
-			localError = err instanceof Error ? err.message : 'Failed to submit approval';
+			localError = toUserErrorMessage(err, 'Failed to submit approval');
 			toast.error(localError);
 		} finally {
 			busy = false;

@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { clientCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Client } from '$lib/types';
@@ -28,7 +29,7 @@
 		try {
 			clients = await appStore.client.listClients(wsId);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load clients';
+			error = toUserErrorMessage(err, 'Failed to load clients');
 		}
 	}
 
@@ -55,7 +56,7 @@
 			await load(wsId);
 			toast.success('Client created');
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to create client';
+			error = toUserErrorMessage(err, 'Failed to create client');
 			toast.error(error);
 		} finally {
 			busy = false;
@@ -70,7 +71,7 @@
 			await load(wsId);
 			toast.success('Client deleted');
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to delete client';
+			error = toUserErrorMessage(err, 'Failed to delete client');
 			toast.error(error);
 		}
 	}

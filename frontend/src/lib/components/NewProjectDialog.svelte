@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { projectCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Client } from '$lib/types';
@@ -25,7 +26,7 @@
 		void appStore.client
 			.listClients(wsId)
 			.then((res) => (clients = res))
-			.catch((err) => (error = err instanceof Error ? err.message : 'Failed to load clients'));
+			.catch((err) => (error = toUserErrorMessage(err, 'Failed to load clients')));
 	});
 
 	async function create(e: SubmitEvent) {
@@ -58,7 +59,7 @@
 			await appStore.refreshContext();
 			toast.success(`Project "${proj.name}" created`);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to create project';
+			error = toUserErrorMessage(err, 'Failed to create project');
 			toast.error(error);
 		} finally {
 			busy = false;

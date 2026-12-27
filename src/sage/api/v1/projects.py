@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from sage.api.deps import get_project_service, verify_api_key
+from sage.api.deps import get_export_service, get_project_service, verify_api_key
 from sage.domain.entities import Project
 from sage.domain.enums import ProjectStatus
+from sage.services.export_service import ExportFormat, ExportService
 from sage.services.workspace_service import ProjectService
 
 router = APIRouter(
@@ -81,6 +83,19 @@ def update_project(
         client_id=body.client_id,
         update_client=update_client,
     )
+
+
+@router.get("/projects/{project_id}/export")
+def export_project(
+    project_id: str,
+    svc: Annotated[ExportService, Depends(get_export_service)],
+    format: Annotated[ExportFormat, Query()] = "json",
+) -> Response:
+    if format == "markdown":
+        md = svc.export_project_markdown(project_id)
+        return PlainTextResponse(content=md, media_type="text/markdown; charset=utf-8")
+    payload = svc.export_project_json(project_id)
+    return JSONResponse(content=payload)
 
 
 @router.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT)

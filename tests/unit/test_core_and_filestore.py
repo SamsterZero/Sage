@@ -10,7 +10,7 @@ import pytest
 
 from sage.core.config import Settings
 from sage.core.exceptions import NotFoundError, ValidationError
-from sage.core.logging import StructuredFormatter
+from sage.core.logging import StructuredFormatter, configure_logging, get_logger
 from sage.core.security import SecretResolver, sha256_text
 from sage.domain.contracts import (
     ImplementationPlan,
@@ -47,6 +47,36 @@ def test_structured_formatter_redacts_secrets() -> None:
     assert parsed["data"]["api_key"] == "***REDACTED***"
     assert parsed["data"]["nested"]["token"] == "***REDACTED***"
     assert parsed["data"]["safe"] == "ok"
+
+
+def test_production_logging_only_emits_errors(capsys: pytest.CaptureFixture[str]) -> None:
+    cfg = Settings(env="production", log_level="DEBUG")
+    assert cfg.resolved_log_level() == "ERROR"
+
+    configure_logging(cfg.resolved_log_level(), env=cfg.env)
+    logger = get_logger("test_prod")
+    logger.debug("debug hidden")
+    logger.info("info hidden")
+    logger.warning("warning hidden")
+    logger.error("error visible", api_key="secret-value")
+    logger.error(
+        "extra shape visible",
+        extra={"extra_data": {"token": "extra-secret", "safe": "yes"}},
+    )
+
+    out = capsys.readouterr().out.strip().splitlines()
+    assert len(out) == 2
+    payload = json.loads(out[0])
+    assert payload["event"] == "error visible"
+    assert payload["level"] == "error"
+    assert payload["api_key"] == "***REDACTED***"
+
+    extra_payload = json.loads(out[1])
+    assert extra_payload["data"]["token"] == "***REDACTED***"
+    assert extra_payload["data"]["safe"] == "yes"
+
+    # Restore default logging level for subsequent tests
+    configure_logging("INFO", env="development")
 
 
 def test_secret_resolver_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -8,7 +8,10 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request, status
 
 from sage.core.config import Settings
+from sage.core.security import SecretResolver
 from sage.services.analysis_service import AnalysisService
+from sage.services.export_service import ExportService
+from sage.services.integration_service import IntegrationService
 from sage.services.model_service import ModelService
 from sage.services.problem_service import ProblemService
 from sage.services.source_service import SourceService
@@ -18,6 +21,7 @@ from sage.storage.sqlite.connection import DatabaseManager
 from sage.storage.sqlite.repos import (
     SQLiteAgentModelAssignmentRepository,
     SQLiteClientRepository,
+    SQLiteIntegrationConfigRepository,
     SQLiteModelConfigRepository,
     SQLiteProjectRepository,
     SQLiteSourceRepository,
@@ -68,7 +72,11 @@ def verify_api_key(
 
 
 def get_workspace_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> WorkspaceService:
-    return WorkspaceService(SQLiteWorkspaceRepository(db))
+    return WorkspaceService(
+        SQLiteWorkspaceRepository(db),
+        integrations=SQLiteIntegrationConfigRepository(db),
+        secrets=SecretResolver(),
+    )
 
 
 def get_client_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ClientService:
@@ -128,5 +136,27 @@ def get_problem_service(
         workspaces=WorkspaceService(ws_repo),
         projects=ProjectService(proj_repo, ws_repo, client_repo),
         sources=SourceService(SQLiteSourceRepository(db), proj_repo, filestore),
+        analyses=get_analysis_service(db),
+    )
+
+
+def get_export_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ExportService:
+    return ExportService(
+        projects=SQLiteProjectRepository(db),
+        runs=SQLiteAnalysisRunRepository(db),
+        executions=SQLiteAgentExecutionRepository(db),
+        artifacts=SQLiteAgentArtifactRepository(db),
+    )
+
+
+def get_integration_service(
+    db: Annotated[DatabaseManager, Depends(get_db)],
+    filestore: Annotated[FileStore, Depends(get_filestore)],
+) -> IntegrationService:
+    return IntegrationService(
+        repo=SQLiteIntegrationConfigRepository(db),
+        workspaces=SQLiteWorkspaceRepository(db),
+        projects=SQLiteProjectRepository(db),
+        sources=get_source_service(db, filestore),
         analyses=get_analysis_service(db),
     )

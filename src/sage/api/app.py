@@ -15,6 +15,7 @@ from sage.api.v1 import (
     artifacts,
     clients,
     health,
+    integrations,
     models,
     problems,
     projects,
@@ -34,7 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
     if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
         raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
-    configure_logging(cfg.log_level)
+    configure_logging(cfg.resolved_log_level(), env=cfg.env)
     logger = get_logger("api")
 
     @asynccontextmanager
@@ -85,4 +86,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analyses.router, prefix="/api/v1")
     app.include_router(artifacts.router, prefix="/api/v1")
     app.include_router(problems.router, prefix="/api/v1")
+    app.include_router(integrations.router, prefix="/api/v1")
     return app

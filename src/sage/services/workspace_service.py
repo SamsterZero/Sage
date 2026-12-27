@@ -5,11 +5,12 @@ from __future__ import annotations
 import re
 
 from sage.core.exceptions import NotFoundError, ValidationError
-from sage.core.security import new_id, utc_now_iso
+from sage.core.security import SecretResolver, new_id, utc_now_iso
 from sage.domain.entities import Client, Project, Workspace
 from sage.domain.enums import ProjectStatus
 from sage.storage.repositories import (
     ClientRepository,
+    IntegrationConfigRepository,
     ProjectRepository,
     WorkspaceRepository,
 )
@@ -25,8 +26,15 @@ def _normalize_slug(name: str, slug: str | None) -> str:
 
 
 class WorkspaceService:
-    def __init__(self, repo: WorkspaceRepository) -> None:
+    def __init__(
+        self,
+        repo: WorkspaceRepository,
+        integrations: IntegrationConfigRepository | None = None,
+        secrets: SecretResolver | None = None,
+    ) -> None:
         self._repo = repo
+        self._integrations = integrations
+        self._secrets = secrets
 
     def create(self, name: str, slug: str | None = None, is_personal: bool = False) -> Workspace:
         ts = utc_now_iso()
@@ -63,6 +71,11 @@ class WorkspaceService:
         return self._repo.update(updated)
 
     def delete(self, workspace_id: str) -> None:
+        if self._integrations is not None and self._secrets is not None:
+            for cfg in self._integrations.list_by_workspace(workspace_id):
+                owned_ref = f"sage_integration_{cfg.id}"
+                if cfg.secret_ref == owned_ref:
+                    self._secrets.delete_local_secret(owned_ref)
         if not self._repo.delete(workspace_id):
             raise NotFoundError(f"Workspace not found: {workspace_id}")
 

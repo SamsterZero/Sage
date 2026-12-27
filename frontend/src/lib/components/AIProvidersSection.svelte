@@ -9,6 +9,7 @@
 		Trash2,
 		Wifi
 	} from '@lucide/svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import ProviderIcon from '$lib/components/ProviderIcon.svelte';
@@ -227,14 +228,7 @@
 	});
 
 	function formatLoadError(err: unknown): string {
-		const msg = err instanceof Error ? err.message : 'Failed to load AI provider settings';
-		if (
-			msg.includes('ModelConfiguration not found: providers') ||
-			msg.includes('ModelConfiguration not found: assignments')
-		) {
-			return 'Your backend API (sage-api) needs a restart to enable the new AI provider endpoints. Restart the backend server and click Retry.';
-		}
-		return msg;
+		return toUserErrorMessage(err, 'Failed to load AI provider settings');
 	}
 
 	async function load() {
@@ -338,7 +332,7 @@
 			openDialog = false;
 			await load();
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save provider configuration';
+			error = toUserErrorMessage(err, 'Failed to save provider configuration');
 			toast.error(error);
 		} finally {
 			busy = false;
@@ -356,11 +350,10 @@
 			if (h.healthy) {
 				toast.success(h.detail);
 			} else {
-				toast.error(h.detail);
+				toast.error(toUserErrorMessage(new Error(h.detail), 'Provider connection failed.'));
 			}
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : 'Connection test failed';
-			toast.error(msg);
+			toast.error(toUserErrorMessage(err, 'Connection test failed'));
 		}
 	}
 
@@ -371,7 +364,7 @@
 			discoveredMap = { ...discoveredMap, [id]: list };
 			toast.success(`Discovered ${list.length} model(s)`);
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'Model discovery failed');
+			toast.error(toUserErrorMessage(err, 'Model discovery failed'));
 		} finally {
 			busy = false;
 		}
@@ -384,7 +377,7 @@
 			await load();
 			toast.success(`Selected model '${modelId}' for ${cfg.name}`);
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'Failed to update model');
+			toast.error(toUserErrorMessage(err, 'Failed to update model'));
 		}
 	}
 
@@ -395,7 +388,7 @@
 			healthMap = { ...healthMap, [id]: h };
 			toast.success(h.detail);
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'Model pull failed');
+			toast.error(toUserErrorMessage(err, 'Model pull failed'));
 		} finally {
 			busy = false;
 		}
@@ -407,7 +400,7 @@
 			await load();
 			toast.success('Default provider updated');
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'Failed to set default provider');
+			toast.error(toUserErrorMessage(err, 'Failed to set default provider'));
 		}
 	}
 
@@ -417,7 +410,7 @@
 			await load();
 			toast.success(`Removed '${cfg.name}'`);
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'Failed to remove provider');
+			toast.error(toUserErrorMessage(err, 'Failed to remove provider'));
 		}
 	}
 
@@ -436,7 +429,7 @@
 			}
 			await load();
 		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'Failed to update agent assignment');
+			toast.error(toUserErrorMessage(err, 'Failed to update agent assignment'));
 		}
 	}
 </script>
