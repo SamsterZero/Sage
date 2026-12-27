@@ -5,10 +5,11 @@ All notable changes to SAGE are documented in this file.
 ## Unreleased
 
 ### Phase 6 — Web Interface (SvelteKit + TypeScript + Bun)
-- Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun covering Dashboard, Workspaces, Clients, Projects, Sources, Analysis, Solution Design, Implementation Plan, Model Settings, and Application Settings.
+- Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun, Tailwind CSS v4, shadcn-svelte primitives, `@lucide/svelte` icons, and `ui-ux-pro-max` Teal/slate design tokens covering Dashboard, Workspaces, Clients, Projects, Sources, Analysis, Solution Design, Implementation Plan, Model Settings, and Application Settings.
 - Added artifact version selector, field-level JSON diff viewer, inline revision editor, source reference viewer, and human approval gate controls.
+- Added Biome 2.x (`lint`, `format`, `format:check`) to `frontend/` and `.github/workflows/ci.yaml`.
 - Added configurable `SAGE_CORS_ORIGINS` middleware and `frontend-checks` CI job.
-- Added `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, GitHub templates, Dependabot, and `docs/wiki/` guides.
+- Added `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, GitHub templates, `CODEOWNERS`, Dependabot, and `docs/wiki/` guides.
 
 ### Phase 5 — Three Agents
 - Implemented `ProblemAnalystAgent`, `SolutionArchitectAgent`, and `ImplementationPlannerAgent` with strict anti-hallucination grounding and source chunk traceability.

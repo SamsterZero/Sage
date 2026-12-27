@@ -27,8 +27,9 @@ flowchart LR
   - Run tests: `.venv/bin/pytest -v`
   - Lint & format: `.venv/bin/ruff check src tests` and `.venv/bin/ruff format --check src tests`
   - Type checks (strict): `.venv/bin/mypy src` and `.venv/bin/pyright`
-- **Frontend:** Managed with `bun` in `frontend/`.
+- **Frontend:** Managed with `bun` in `frontend/` (SvelteKit, Svelte 5, Tailwind CSS v4, shadcn-svelte, `@lucide/svelte`, Biome 2.x).
   - Install: `bun install`
+  - Lint & format: `bun run lint` and `bun run format:check` (`bun run format` to apply)
   - Type & Svelte diagnostics: `bun run check`
   - Unit tests: `bun test`
   - Production build: `bun run build`
