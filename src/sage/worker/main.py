@@ -6,6 +6,7 @@ import threading
 from collections.abc import Callable
 
 from sage.agents.base import BaseAgent
+from sage.agents.registry import default_agents
 from sage.core.config import Settings
 from sage.core.exceptions import SageError
 from sage.core.logging import configure_logging, get_logger
@@ -146,8 +147,7 @@ def main() -> None:
     db.migrate()
     db.seed_defaults(cfg)
 
-    # Phase 5 registers ProblemAnalyst, SolutionArchitect, ImplementationPlanner here.
-    worker = SageWorker(db, agents={})
+    worker = SageWorker(db, agents=default_agents())
     worker.run_forever()
 
 
