@@ -21,6 +21,7 @@ dev = [
     "pytest>=8.3.0",
     "ruff>=0.8.0",
     "mypy>=1.13.0",
+    "pyright>=1.1.390",
 ]
 
 [build-system]
@@ -48,3 +49,11 @@ strict = true
 mypy_path = "src"
 packages = ["sage"]
 plugins = ["pydantic.mypy"]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+include = ["src"]
+extraPaths = ["src"]
+venvPath = "."
+venv = ".venv"

@@ -6,7 +6,7 @@ import json
 import logging
 import sys
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 _REDACTED_KEYS = frozenset(
     {
@@ -28,7 +28,7 @@ def _redact_mapping(data: dict[str, Any]) -> dict[str, Any]:
         if key.lower() in _REDACTED_KEYS:
             sanitized[key] = "***REDACTED***"
         elif isinstance(value, dict):
-            sanitized[key] = _redact_mapping(value)
+            sanitized[key] = _redact_mapping(cast(dict[str, Any], value))
         else:
             sanitized[key] = value
     return sanitized
@@ -46,7 +46,7 @@ class StructuredFormatter(logging.Formatter):
         }
         extra = getattr(record, "extra_data", None)
         if isinstance(extra, dict):
-            payload["data"] = _redact_mapping(extra)
+            payload["data"] = _redact_mapping(cast(dict[str, Any], extra))
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, default=str)

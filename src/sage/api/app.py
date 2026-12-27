@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
@@ -21,11 +21,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
     if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
         raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
+    if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
+        raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
     configure_logging(cfg.log_level)
     logger = get_logger("api")
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         cfg.ensure_directories()
         db = DatabaseManager(cfg.resolved_db_path)
         applied = db.migrate()
