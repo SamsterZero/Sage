@@ -78,11 +78,11 @@
 					<td><code>{ws.slug}</code></td>
 					<td>{ws.is_personal ? 'Personal' : 'Standard'}</td>
 					<td class="row">
-						<button class="secondary" onclick={() => appStore.selectWorkspace(ws.id)}>
+						<button type="button" class="secondary" onclick={() => appStore.selectWorkspace(ws.id)}>
 							Select
 						</button>
 						{#if !ws.is_personal}
-							<button class="danger" onclick={() => remove(ws.id)}>Delete</button>
+							<button type="button" class="danger" onclick={() => remove(ws.id)}>Delete</button>
 						{/if}
 					</td>
 				</tr>

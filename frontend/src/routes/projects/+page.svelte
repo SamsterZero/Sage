@@ -128,10 +128,10 @@
 							</select>
 						</td>
 						<td class="row">
-							<button class="secondary" onclick={() => appStore.selectProject(p.id)}>
+							<button type="button" class="secondary" onclick={() => appStore.selectProject(p.id)}>
 								Select
 							</button>
-							<button class="danger" onclick={() => remove(p.id)}>Delete</button>
+							<button type="button" class="danger" onclick={() => remove(p.id)}>Delete</button>
 						</td>
 					</tr>
 				{/each}

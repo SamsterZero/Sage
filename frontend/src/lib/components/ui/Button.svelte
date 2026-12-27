@@ -15,6 +15,7 @@
 	let {
 		variant = 'default',
 		size = 'md',
+		type = 'button',
 		class: className,
 		children,
 		...rest
@@ -37,6 +38,7 @@
 </script>
 
 <button
+	{type}
 	class={cn(
 		'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors duration-150',
 		'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/80',

@@ -99,7 +99,7 @@
 					<tr>
 						<td>{c.name}</td>
 						<td class="muted">{c.notes ?? '—'}</td>
-						<td><button class="danger" onclick={() => remove(c.id)}>Delete</button></td>
+						<td><button type="button" class="danger" onclick={() => remove(c.id)}>Delete</button></td>
 					</tr>
 				{/each}
 			</tbody>

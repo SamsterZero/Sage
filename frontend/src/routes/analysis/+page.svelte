@@ -171,14 +171,14 @@
 			{#if activeRun}
 				<div class="row">
 					<span class="badge {statusBadgeClass(activeRun.status)}">{activeRun.status}</span>
-					<button class="secondary" onclick={() => loadRunDetails(activeRun.id)}>
+					<button type="button" class="secondary" onclick={() => loadRunDetails(activeRun.id)}>
 						Refresh Run
 					</button>
 					{#if activeRun.status !== 'completed' && activeRun.status !== 'cancelled' && activeRun.status !== 'failed'}
-						<button class="danger" onclick={cancelRun}>Cancel</button>
+						<button type="button" class="danger" onclick={cancelRun}>Cancel</button>
 					{/if}
 					{#if activeRun.current_stage !== 'problem_analysis'}
-						<button class="secondary" onclick={() => rollback('problem_analysis')}>
+						<button type="button" class="secondary" onclick={() => rollback('problem_analysis')}>
 							Rollback to Problem Analysis
 						</button>
 					{/if}

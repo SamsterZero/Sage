@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
 :root {
 	color-scheme: dark;
@@ -77,7 +77,9 @@ a {
 	font-size: 0.88rem;
 	font-weight: 500;
 	color: var(--muted);
-	transition: background 0.15s, color 0.15s;
+	transition:
+		background 0.15s,
+		color 0.15s;
 }
 
 .nav-link:hover {
@@ -182,7 +184,7 @@ label {
 	color: var(--muted);
 }
 
-input:not([type='checkbox']),
+input:not([type="checkbox"]),
 select,
 textarea {
 	background: var(--bg);
@@ -192,7 +194,14 @@ textarea {
 	padding: 0.5rem 0.7rem;
 	font: inherit;
 	font-size: 0.88rem;
-	transition: border-color 0.15s, box-shadow 0.15s;
+	transition:
+		border-color 0.15s,
+		box-shadow 0.15s;
+}
+
+textarea {
+	min-height: 110px;
+	resize: vertical;
 }
 
 input:focus,
@@ -203,12 +212,7 @@ textarea:focus {
 	box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
 }
 
-textarea {
-	min-height: 110px;
-	resize: vertical;
-}
-
-button:not([class*='bg-']) {
+button:not([class*="bg-"]) {
 	background: var(--accent-strong);
 	color: #fff;
 	border: none;

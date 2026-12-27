@@ -138,14 +138,14 @@
 					<div class="muted">{m.model_identifier} · {m.endpoint} · ctx {m.context_window}</div>
 				</div>
 				<div class="row">
-					<button class="secondary" onclick={() => checkHealth(m.id)} disabled={busy}>
+					<button type="button" class="secondary" onclick={() => checkHealth(m.id)} disabled={busy}>
 						Check Health
 					</button>
-					<button class="secondary" onclick={() => pull(m.id)} disabled={busy}>Pull Model</button>
+					<button type="button" class="secondary" onclick={() => pull(m.id)} disabled={busy}>Pull Model</button>
 					{#if !m.is_default}
-						<button class="secondary" onclick={() => setDefault(m.id)}>Set Default</button>
+						<button type="button" class="secondary" onclick={() => setDefault(m.id)}>Set Default</button>
 					{/if}
-					<button class="danger" onclick={() => remove(m.id)}>Delete</button>
+					<button type="button" class="danger" onclick={() => remove(m.id)}>Delete</button>
 				</div>
 			</div>
 			{#if healthMap[m.id]}

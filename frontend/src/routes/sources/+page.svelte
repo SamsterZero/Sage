@@ -201,8 +201,8 @@
 						<td><code>{s.source_type}</code></td>
 						<td><span class="badge {statusBadgeClass(s.processing_status)}">{s.processing_status}</span></td>
 						<td class="row">
-							<button class="secondary" onclick={() => inspectChunks(s)}>Chunks</button>
-							<button class="danger" onclick={() => removeSource(s.id)}>Delete</button>
+							<button type="button" class="secondary" onclick={() => inspectChunks(s)}>Chunks</button>
+							<button type="button" class="danger" onclick={() => removeSource(s.id)}>Delete</button>
 						</td>
 					</tr>
 				{/each}

@@ -100,7 +100,7 @@
 			</select>
 		</label>
 	{/if}
-	<button class="secondary" onclick={exportJson} disabled={!latestPlan}>Export JSON</button>
+	<button type="button" class="secondary" onclick={exportJson} disabled={!latestPlan}>Export JSON</button>
 </div>
 
 <ArtifactPanel
