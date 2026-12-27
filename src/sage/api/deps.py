@@ -8,12 +8,14 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request, status
 
 from sage.core.config import Settings
+from sage.services.model_service import ModelService
 from sage.services.source_service import SourceService
 from sage.services.workspace_service import ClientService, ProjectService, WorkspaceService
 from sage.storage.filestore import FileStore
 from sage.storage.sqlite.connection import DatabaseManager
 from sage.storage.sqlite.repos import (
     SQLiteClientRepository,
+    SQLiteModelConfigRepository,
     SQLiteProjectRepository,
     SQLiteSourceRepository,
     SQLiteWorkspaceRepository,
@@ -80,3 +82,7 @@ def get_source_service(
         SQLiteProjectRepository(db),
         filestore,
     )
+
+
+def get_model_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ModelService:
+    return ModelService(SQLiteModelConfigRepository(db))
