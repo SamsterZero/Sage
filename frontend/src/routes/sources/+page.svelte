@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { FileText, Plus, Search, Upload, X } from '@lucide/svelte';
+	import Button from '$lib/components/ui/Button.svelte';
 	import { statusBadgeClass } from '$lib/diff';
 	import { appStore } from '$lib/state.svelte';
 	import type { Source, SourceChunk, SourceSearchHit, SourceType } from '$lib/types';
@@ -12,6 +14,7 @@
 	let searchHits = $state<SourceSearchHit[]>([]);
 	let selectedChunks = $state<SourceChunk[]>([]);
 	let selectedSourceName = $state('');
+	let activeComposer = $state<'none' | 'manual' | 'upload'>('none');
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -47,6 +50,7 @@
 				content: manualContent
 			});
 			manualContent = '';
+			activeComposer = 'none';
 			await loadSources(pid);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Manual ingestion failed';
@@ -68,6 +72,7 @@
 				uploadType ? (uploadType as SourceType) : undefined
 			);
 			uploadFile = null;
+			activeComposer = 'none';
 			await loadSources(pid);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'File upload failed';
@@ -101,12 +106,46 @@
 	}
 </script>
 
-<h1>Sources</h1>
+<div class="row" style="justify-content: space-between;">
+	<h1>
+		<FileText class="h-6 w-6 text-teal-400" />
+		Evidence & Sources
+	</h1>
+	<div class="row">
+		<Button
+			variant={activeComposer === 'manual' ? 'secondary' : 'default'}
+			size="sm"
+			onclick={() => (activeComposer = activeComposer === 'manual' ? 'none' : 'manual')}
+		>
+			{#if activeComposer === 'manual'}
+				<X class="h-4 w-4" />
+				Close
+			{:else}
+				<Plus class="h-4 w-4" />
+				Add Problem Description
+			{/if}
+		</Button>
+		<Button
+			variant="secondary"
+			size="sm"
+			onclick={() => (activeComposer = activeComposer === 'upload' ? 'none' : 'upload')}
+		>
+			{#if activeComposer === 'upload'}
+				<X class="h-4 w-4" />
+				Close
+			{:else}
+				<Upload class="h-4 w-4" />
+				Upload Document / MOM
+			{/if}
+		</Button>
+	</div>
+</div>
+
 {#if error}
 	<div class="error-banner">{error}</div>
 {/if}
 
-<div class="grid-2">
+{#if activeComposer === 'manual' || (sources.length === 0 && activeComposer === 'none')}
 	<form class="card stack" onsubmit={submitManual}>
 		<h2>Enter Problem Description</h2>
 		<label>
@@ -121,7 +160,9 @@
 			<button type="submit" disabled={busy || !appStore.activeProject}>Save Description</button>
 		</div>
 	</form>
+{/if}
 
+{#if activeComposer === 'upload'}
 	<form class="card stack" onsubmit={submitUpload}>
 		<h2>Upload Document or MOM Transcript</h2>
 		<label>
@@ -151,10 +192,13 @@
 			</button>
 		</div>
 	</form>
-</div>
+{/if}
 
 <form class="card stack" onsubmit={runSearch}>
-	<h2>Full-Text Search (FTS5)</h2>
+	<h2 class="row">
+		<Search class="h-4 w-4 text-teal-400" />
+		Search Evidence (FTS5)
+	</h2>
 	<div class="row">
 		<input
 			style="flex: 1; min-width: 240px;"

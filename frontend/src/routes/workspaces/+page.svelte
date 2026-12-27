@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { Layers, Plus, X } from '@lucide/svelte';
+	import Button from '$lib/components/ui/Button.svelte';
 	import { appStore } from '$lib/state.svelte';
 
 	let name = $state('');
 	let slug = $state('');
+	let showCreate = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -18,6 +21,7 @@
 			});
 			name = '';
 			slug = '';
+			showCreate = false;
 			appStore.selectWorkspace(ws.id);
 			await appStore.refreshContext();
 		} catch (err) {
@@ -38,27 +42,48 @@
 	}
 </script>
 
-<h1>Workspaces</h1>
+<div class="row" style="justify-content: space-between;">
+	<h1>
+		<Layers class="h-6 w-6 text-teal-400" />
+		Workspaces
+	</h1>
+	<Button
+		variant={showCreate ? 'secondary' : 'default'}
+		size="sm"
+		onclick={() => (showCreate = !showCreate)}
+	>
+		{#if showCreate}
+			<X class="h-4 w-4" />
+			Close
+		{:else}
+			<Plus class="h-4 w-4" />
+			New Workspace
+		{/if}
+	</Button>
+</div>
+
 {#if error}
 	<div class="error-banner">{error}</div>
 {/if}
 
-<form class="card stack" onsubmit={create}>
-	<h2>Create Workspace</h2>
-	<div class="grid-2">
-		<label>
-			Name
-			<input type="text" bind:value={name} required placeholder="Freelance Clients" />
-		</label>
-		<label>
-			Slug (optional)
-			<input type="text" bind:value={slug} placeholder="freelance-clients" />
-		</label>
-	</div>
-	<div>
-		<button type="submit" disabled={busy}>Create Workspace</button>
-	</div>
-</form>
+{#if showCreate}
+	<form class="card stack" onsubmit={create}>
+		<h2>Create Workspace</h2>
+		<div class="grid-2">
+			<label>
+				Name
+				<input type="text" bind:value={name} required placeholder="Freelance Clients" />
+			</label>
+			<label>
+				Slug (optional)
+				<input type="text" bind:value={slug} placeholder="freelance-clients" />
+			</label>
+		</div>
+		<div>
+			<button type="submit" disabled={busy}>Create Workspace</button>
+		</div>
+	</form>
+{/if}
 
 <div class="card">
 	<h2>All Workspaces</h2>

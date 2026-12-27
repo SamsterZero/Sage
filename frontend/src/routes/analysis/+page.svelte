@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { Bot, Play, X } from '@lucide/svelte';
 	import ArtifactPanel from '$lib/components/ArtifactPanel.svelte';
+	import Button from '$lib/components/ui/Button.svelte';
 	import { statusBadgeClass } from '$lib/diff';
 	import { appStore } from '$lib/state.svelte';
 	import type {
@@ -20,6 +22,7 @@
 	let approvals = $state<Approval[]>([]);
 	let modelConfigId = $state('');
 	let autoAdvance = $state(false);
+	let showStartForm = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -87,6 +90,7 @@
 				auto_advance: autoAdvance
 			});
 			selectedRunId = run.id;
+			showStartForm = false;
 			await loadProjectRuns(pid);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to start analysis';
@@ -128,32 +132,53 @@
 	}
 </script>
 
-<h1>Analysis</h1>
+<div class="row" style="justify-content: space-between;">
+	<h1>
+		<Bot class="h-6 w-6 text-teal-400" />
+		Analysis
+	</h1>
+	<Button
+		variant={showStartForm ? 'secondary' : 'default'}
+		size="sm"
+		onclick={() => (showStartForm = !showStartForm)}
+	>
+		{#if showStartForm}
+			<X class="h-4 w-4" />
+			Close
+		{:else}
+			<Play class="h-4 w-4" />
+			New Analysis Run
+		{/if}
+	</Button>
+</div>
+
 {#if error}
 	<div class="error-banner">{error}</div>
 {/if}
 
-<form class="card stack" onsubmit={startRun}>
-	<h2>Start New Analysis Run</h2>
-	<div class="grid-2">
-		<label>
-			Model Configuration
-			<select bind:value={modelConfigId}>
-				<option value="">Default Model</option>
-				{#each models as m (m.id)}
-					<option value={m.id}>{m.name} ({m.model_identifier})</option>
-				{/each}
-			</select>
-		</label>
-		<label style="flex-direction: row; align-items: center; gap: 0.5rem; padding-top: 1.3rem;">
-			<input type="checkbox" bind:checked={autoAdvance} />
-			<span>Auto-advance past approval gates</span>
-		</label>
-	</div>
-	<div>
-		<button type="submit" disabled={busy || !appStore.activeProject}>Queue Analysis Run</button>
-	</div>
-</form>
+{#if showStartForm || runs.length === 0}
+	<form class="card stack" onsubmit={startRun}>
+		<h2>Start New Analysis Run</h2>
+		<div class="grid-2">
+			<label>
+				Model Configuration
+				<select bind:value={modelConfigId}>
+					<option value="">Default Model</option>
+					{#each models as m (m.id)}
+						<option value={m.id}>{m.name} ({m.model_identifier})</option>
+					{/each}
+				</select>
+			</label>
+			<label style="flex-direction: row; align-items: center; gap: 0.5rem; padding-top: 1.3rem;">
+				<input type="checkbox" bind:checked={autoAdvance} />
+				<span>Auto-advance past approval gates</span>
+			</label>
+		</div>
+		<div>
+			<button type="submit" disabled={busy || !appStore.activeProject}>Queue Analysis Run</button>
+		</div>
+	</form>
+{/if}
 
 {#if runs.length > 0}
 	<div class="card stack">

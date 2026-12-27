@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { Cpu, Plus, X } from '@lucide/svelte';
 	import { onMount } from 'svelte';
+	import Button from '$lib/components/ui/Button.svelte';
 	import { appStore } from '$lib/state.svelte';
 	import type { ModelConfiguration, ModelHealth, RuntimeMode } from '$lib/types';
 
@@ -11,6 +13,7 @@
 	let modelIdentifier = $state('qwen3:4b');
 	let contextWindow = $state(8192);
 	let isDefault = $state(false);
+	let showCreate = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -41,6 +44,7 @@
 				is_default: isDefault
 			});
 			name = '';
+			showCreate = false;
 			await load();
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to create model configuration';
@@ -83,46 +87,67 @@
 	}
 </script>
 
-<h1>Model Settings</h1>
+<div class="row" style="justify-content: space-between;">
+	<h1>
+		<Cpu class="h-6 w-6 text-teal-400" />
+		Model Settings
+	</h1>
+	<Button
+		variant={showCreate ? 'secondary' : 'default'}
+		size="sm"
+		onclick={() => (showCreate = !showCreate)}
+	>
+		{#if showCreate}
+			<X class="h-4 w-4" />
+			Close
+		{:else}
+			<Plus class="h-4 w-4" />
+			Add Model
+		{/if}
+	</Button>
+</div>
+
 {#if error}
 	<div class="error-banner">{error}</div>
 {/if}
 
-<form class="card stack" onsubmit={create}>
-	<h2>Add Model Configuration</h2>
-	<div class="grid-3">
-		<label>
-			Name
-			<input type="text" bind:value={name} required placeholder="Local Qwen3 4B" />
-		</label>
-		<label>
-			Runtime Mode
-			<select bind:value={runtimeMode}>
-				<option value="external">external</option>
-				<option value="managed">managed</option>
-			</select>
-		</label>
-		<label>
-			Endpoint
-			<input type="url" bind:value={endpoint} required />
-		</label>
-		<label>
-			Model Identifier
-			<input type="text" bind:value={modelIdentifier} required />
-		</label>
-		<label>
-			Context Window
-			<input type="number" bind:value={contextWindow} min="512" required />
-		</label>
-		<label style="flex-direction: row; align-items: center; gap: 0.5rem; padding-top: 1.3rem;">
-			<input type="checkbox" bind:checked={isDefault} />
-			<span>Set as default</span>
-		</label>
-	</div>
-	<div>
-		<button type="submit" disabled={busy}>Save Configuration</button>
-	</div>
-</form>
+{#if showCreate || models.length === 0}
+	<form class="card stack" onsubmit={create}>
+		<h2>Add Model Configuration</h2>
+		<div class="grid-3">
+			<label>
+				Name
+				<input type="text" bind:value={name} required placeholder="Local Qwen3 4B" />
+			</label>
+			<label>
+				Runtime Mode
+				<select bind:value={runtimeMode}>
+					<option value="external">external</option>
+					<option value="managed">managed</option>
+				</select>
+			</label>
+			<label>
+				Endpoint
+				<input type="url" bind:value={endpoint} required />
+			</label>
+			<label>
+				Model Identifier
+				<input type="text" bind:value={modelIdentifier} required />
+			</label>
+			<label>
+				Context Window
+				<input type="number" bind:value={contextWindow} min="512" required />
+			</label>
+			<label style="flex-direction: row; align-items: center; gap: 0.5rem; padding-top: 1.3rem;">
+				<input type="checkbox" bind:checked={isDefault} />
+				<span>Set as default</span>
+			</label>
+		</div>
+		<div>
+			<button type="submit" disabled={busy}>Save Configuration</button>
+		</div>
+	</form>
+{/if}
 
 <div class="card stack">
 	<h2>Configured Models</h2>
@@ -141,9 +166,13 @@
 					<button type="button" class="secondary" onclick={() => checkHealth(m.id)} disabled={busy}>
 						Check Health
 					</button>
-					<button type="button" class="secondary" onclick={() => pull(m.id)} disabled={busy}>Pull Model</button>
+					<button type="button" class="secondary" onclick={() => pull(m.id)} disabled={busy}>
+						Pull Model
+					</button>
 					{#if !m.is_default}
-						<button type="button" class="secondary" onclick={() => setDefault(m.id)}>Set Default</button>
+						<button type="button" class="secondary" onclick={() => setDefault(m.id)}>
+							Set Default
+						</button>
 					{/if}
 					<button type="button" class="danger" onclick={() => remove(m.id)}>Delete</button>
 				</div>

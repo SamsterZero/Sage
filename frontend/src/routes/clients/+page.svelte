@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { Plus, Users, X } from '@lucide/svelte';
+	import Button from '$lib/components/ui/Button.svelte';
 	import { appStore } from '$lib/state.svelte';
 	import type { Client } from '$lib/types';
 
 	let clients = $state<Client[]>([]);
 	let name = $state('');
 	let notes = $state('');
+	let showCreate = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
@@ -39,6 +42,7 @@
 			});
 			name = '';
 			notes = '';
+			showCreate = false;
 			await load(wsId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to create client';
@@ -59,27 +63,48 @@
 	}
 </script>
 
-<h1>Clients</h1>
+<div class="row" style="justify-content: space-between;">
+	<h1>
+		<Users class="h-6 w-6 text-teal-400" />
+		Clients
+	</h1>
+	<Button
+		variant={showCreate ? 'secondary' : 'default'}
+		size="sm"
+		onclick={() => (showCreate = !showCreate)}
+	>
+		{#if showCreate}
+			<X class="h-4 w-4" />
+			Close
+		{:else}
+			<Plus class="h-4 w-4" />
+			Add Client
+		{/if}
+	</Button>
+</div>
+
 {#if error}
 	<div class="error-banner">{error}</div>
 {/if}
 
-<form class="card stack" onsubmit={create}>
-	<h2>Add Client ({appStore.activeWorkspace?.name ?? 'No Workspace'})</h2>
-	<div class="grid-2">
-		<label>
-			Client Name
-			<input type="text" bind:value={name} required placeholder="Northstar Corp" />
-		</label>
-		<label>
-			Notes
-			<input type="text" bind:value={notes} placeholder="Retail operations engagement" />
-		</label>
-	</div>
-	<div>
-		<button type="submit" disabled={busy || !appStore.activeWorkspace}>Create Client</button>
-	</div>
-</form>
+{#if showCreate}
+	<form class="card stack" onsubmit={create}>
+		<h2>Add Client ({appStore.activeWorkspace?.name ?? 'No Workspace'})</h2>
+		<div class="grid-2">
+			<label>
+				Client Name
+				<input type="text" bind:value={name} required placeholder="Northstar Corp" />
+			</label>
+			<label>
+				Notes
+				<input type="text" bind:value={notes} placeholder="Retail operations engagement" />
+			</label>
+		</div>
+		<div>
+			<button type="submit" disabled={busy || !appStore.activeWorkspace}>Create Client</button>
+		</div>
+	</form>
+{/if}
 
 <div class="card">
 	<h2>Workspace Clients</h2>
