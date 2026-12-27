@@ -72,7 +72,10 @@ class SageAppStore {
 			}
 			if (this.activeWorkspace) {
 				this.projects = await this.client.listProjects(this.activeWorkspace.id);
-				if (this.projects.length > 0 && !this.projects.some((p) => p.id === this.selectedProjectId)) {
+				if (
+					this.projects.length > 0 &&
+					!this.projects.some((p) => p.id === this.selectedProjectId)
+				) {
 					this.selectProject(this.projects[0].id);
 				}
 			} else {

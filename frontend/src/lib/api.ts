@@ -105,7 +105,12 @@ export function createSageClient(config: ClientConfig) {
 			}),
 		updateProject: (
 			id: string,
-			body: { name?: string; description?: string; status?: ProjectStatus; client_id?: string | null }
+			body: {
+				name?: string;
+				description?: string;
+				status?: ProjectStatus;
+				client_id?: string | null;
+			}
 		) =>
 			request<Project>(`/api/v1/projects/${id}`, {
 				method: 'PATCH',
@@ -119,12 +124,7 @@ export function createSageClient(config: ClientConfig) {
 				`/api/v1/projects/${projectId}/sources/manual`,
 				{ method: 'POST', body: JSON.stringify(body) }
 			),
-		uploadSourceFile: (
-			projectId: string,
-			file: File,
-			sourceType?: SourceType,
-			name?: string
-		) => {
+		uploadSourceFile: (projectId: string, file: File, sourceType?: SourceType, name?: string) => {
 			const form = new FormData();
 			form.append('file', file);
 			if (sourceType) form.append('source_type', sourceType);
@@ -182,8 +182,7 @@ export function createSageClient(config: ClientConfig) {
 			request<AgentExecution[]>(`/api/v1/analyses/${runId}/executions`),
 		listRunArtifacts: (runId: string) =>
 			request<AgentArtifact[]>(`/api/v1/analyses/${runId}/artifacts`),
-		listRunApprovals: (runId: string) =>
-			request<Approval[]>(`/api/v1/analyses/${runId}/approvals`),
+		listRunApprovals: (runId: string) => request<Approval[]>(`/api/v1/analyses/${runId}/approvals`),
 		cancelAnalysis: (runId: string) =>
 			request<AnalysisRun>(`/api/v1/analyses/${runId}/cancel`, { method: 'POST' }),
 		rollbackAnalysis: (runId: string, target_stage: AnalysisStage) =>

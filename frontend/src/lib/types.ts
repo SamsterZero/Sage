@@ -4,25 +4,13 @@ export type ProcessingStatus = 'pending' | 'processed' | 'failed';
 export type ProviderType = 'ollama' | 'openai_compatible';
 export type RuntimeMode = 'external' | 'managed';
 export type RunStatus =
-	| 'queued'
-	| 'running'
-	| 'awaiting_approval'
-	| 'completed'
-	| 'failed'
-	| 'cancelled';
+	'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
 export type AnalysisStage =
-	| 'problem_analysis'
-	| 'solution_design'
-	| 'implementation_plan'
-	| 'final_review';
+	'problem_analysis' | 'solution_design' | 'implementation_plan' | 'final_review';
 export type ArtifactType = 'problem_brief' | 'solution_design' | 'implementation_plan';
 export type ArtifactStatus = 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'superseded';
 export type ApprovalStatus =
-	| 'pending'
-	| 'approved'
-	| 'rejected'
-	| 'revision_requested'
-	| 'superseded';
+	'pending' | 'approved' | 'rejected' | 'revision_requested' | 'superseded';
 
 export interface Workspace {
 	id: string;
