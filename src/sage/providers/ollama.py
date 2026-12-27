@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -38,7 +38,7 @@ class OllamaProvider:
             raise StorageError(f"{context}: invalid JSON response from Ollama: {exc}") from exc
         if not isinstance(data, dict):
             raise StorageError(f"{context}: expected JSON object from Ollama")
-        return data
+        return cast(dict[str, Any], data)
 
     def list_models(self) -> list[str]:
         try:
@@ -53,9 +53,11 @@ class OllamaProvider:
         if not isinstance(models, list):
             raise StorageError("Failed to query Ollama: 'models' must be a list")
         names: list[str] = []
-        for item in models:
-            if isinstance(item, dict) and item.get("name"):
-                names.append(str(item["name"]))
+        for item in cast(list[object], models):
+            if isinstance(item, dict):
+                item_dict = cast(dict[str, Any], item)
+                if item_dict.get("name"):
+                    names.append(str(item_dict["name"]))
         return names
 
     @staticmethod
@@ -147,12 +149,13 @@ class OllamaProvider:
         data = self._parse_json_dict(
             resp, f"Ollama generation failed for '{self._config.model_identifier}'"
         )
-        message = data.get("message")
-        if not isinstance(message, dict):
+        message_raw = data.get("message")
+        if not isinstance(message_raw, dict):
             raise StorageError(
                 f"Ollama generation failed for '{self._config.model_identifier}': "
                 "malformed 'message' object"
             )
+        message = cast(dict[str, Any], message_raw)
         content = str(message.get("content", ""))
         total_duration_ns = data.get("total_duration")
         duration_ms = (

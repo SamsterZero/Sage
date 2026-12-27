@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -36,7 +36,7 @@ class DatabaseManager:
         return conn
 
     @contextmanager
-    def session(self) -> Iterator[sqlite3.Connection]:
+    def session(self) -> Generator[sqlite3.Connection, None, None]:
         """Context manager that commits on success and rolls back on exception."""
         conn = self.connect()
         try:

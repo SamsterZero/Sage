@@ -21,14 +21,14 @@ class Stakeholder(BaseModel):
     name_or_role: str
     interests: list[str] = Field(default_factory=list)
     influence: str = "medium"
-    source_references: list[SourceReference] = Field(default_factory=list)
+    source_references: list[SourceReference] = Field(default_factory=list[SourceReference])
 
 
 class RequirementItem(BaseModel):
     id: str
     description: str
     priority: str = "should"
-    source_references: list[SourceReference] = Field(default_factory=list)
+    source_references: list[SourceReference] = Field(default_factory=list[SourceReference])
 
 
 class RiskItem(BaseModel):
@@ -91,16 +91,18 @@ class ProblemBrief(BaseModel):
     schema_version: str = "1.0"
     executive_summary: str
     business_objectives: list[str] = Field(default_factory=list)
-    stakeholders: list[Stakeholder] = Field(default_factory=list)
+    stakeholders: list[Stakeholder] = Field(default_factory=list[Stakeholder])
     current_situation: str
     identified_problems: list[str] = Field(default_factory=list)
-    functional_requirements: list[RequirementItem] = Field(default_factory=list)
-    non_functional_requirements: list[RequirementItem] = Field(default_factory=list)
+    functional_requirements: list[RequirementItem] = Field(default_factory=list[RequirementItem])
+    non_functional_requirements: list[RequirementItem] = Field(
+        default_factory=list[RequirementItem]
+    )
     constraints: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     open_questions: list[str] = Field(default_factory=list)
     contradictions_or_gaps: list[str] = Field(default_factory=list)
-    source_references: list[SourceReference] = Field(default_factory=list)
+    source_references: list[SourceReference] = Field(default_factory=list[SourceReference])
 
 
 class SolutionDesign(BaseModel):
@@ -108,15 +110,15 @@ class SolutionDesign(BaseModel):
 
     schema_version: str = "1.0"
     recommended_approach: SolutionOption
-    alternative_approaches: list[SolutionOption] = Field(default_factory=list)
+    alternative_approaches: list[SolutionOption] = Field(default_factory=list[SolutionOption])
     comparison_criteria: list[str] = Field(default_factory=list)
     trade_offs: list[str] = Field(default_factory=list)
     architecture: str | None = None
     technology_recommendations: list[str] = Field(default_factory=list)
-    risks: list[RiskItem] = Field(default_factory=list)
+    risks: list[RiskItem] = Field(default_factory=list[RiskItem])
     estimated_complexity: str = "medium"
     justification: str
-    source_references: list[SourceReference] = Field(default_factory=list)
+    source_references: list[SourceReference] = Field(default_factory=list[SourceReference])
 
 
 class ImplementationPlan(BaseModel):
@@ -124,12 +126,12 @@ class ImplementationPlan(BaseModel):
 
     schema_version: str = "1.0"
     objectives: list[str] = Field(default_factory=list)
-    phases: list[ImplementationPhase] = Field(default_factory=list)
-    tasks: list[ImplementationTask] = Field(default_factory=list)
+    phases: list[ImplementationPhase] = Field(default_factory=list[ImplementationPhase])
+    tasks: list[ImplementationTask] = Field(default_factory=list[ImplementationTask])
     dependencies: list[str] = Field(default_factory=list)
     deliverables: list[str] = Field(default_factory=list)
     acceptance_criteria: list[str] = Field(default_factory=list)
-    risks: list[RiskItem] = Field(default_factory=list)
+    risks: list[RiskItem] = Field(default_factory=list[RiskItem])
     estimates_and_confidence: str
     prerequisites: list[str] = Field(default_factory=list)
-    source_references: list[SourceReference] = Field(default_factory=list)
+    source_references: list[SourceReference] = Field(default_factory=list[SourceReference])

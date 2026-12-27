@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any
+from typing import Any, cast
 
 from sage.core.exceptions import ValidationError
 from sage.ingestion.parsers.base import ExtractedSegment, ParsedDocument
@@ -79,12 +79,21 @@ def parse_markdown(raw: bytes, is_mom: bool = False) -> ParsedDocument:
 
 def _extract_mom_entries(payload: Any) -> list[dict[str, Any]]:
     if isinstance(payload, list):
-        return [item for item in payload if isinstance(item, dict)]
+        return [
+            cast(dict[str, Any], item)
+            for item in cast(list[object], payload)
+            if isinstance(item, dict)
+        ]
     if isinstance(payload, dict):
+        payload_dict = cast(dict[str, Any], payload)
         for key in ("segments", "utterances", "transcript", "entries", "messages"):
-            candidate = payload.get(key)
+            candidate = payload_dict.get(key)
             if isinstance(candidate, list):
-                return [item for item in candidate if isinstance(item, dict)]
+                return [
+                    cast(dict[str, Any], item)
+                    for item in cast(list[object], candidate)
+                    if isinstance(item, dict)
+                ]
     return []
 
 
@@ -133,6 +142,8 @@ def parse_mom_json(raw: bytes) -> ParsedDocument:
         "segment_count": len(segments),
         "speakers": sorted(speakers),
     }
-    if isinstance(payload, dict) and payload.get("title"):
-        metadata["title"] = str(payload["title"])
+    if isinstance(payload, dict):
+        title = cast(dict[str, Any], payload).get("title")
+        if title:
+            metadata["title"] = str(title)
     return ParsedDocument(segments=segments, metadata=metadata)

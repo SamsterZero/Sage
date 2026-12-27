@@ -32,5 +32,7 @@ jobs:
           uv run ruff check src tests
           uv run ruff format --check src tests
 
-      - name: Run mypy
-        run: uv run mypy src
+      - name: Run mypy and pyright (strict)
+        run: |
+          uv run mypy src
+          uv run pyright

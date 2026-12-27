@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from sage import __version__
-from sage.api.v1 import clients, health, models, projects, sources, workspaces
+from sage.api.v1 import analyses, artifacts, clients, health, models, projects, sources, workspaces
 from sage.core.config import Settings
 from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
 from sage.core.logging import configure_logging, get_logger
@@ -21,11 +21,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
     if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
         raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
+    if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
+        raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
     configure_logging(cfg.log_level)
     logger = get_logger("api")
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         cfg.ensure_directories()
         db = DatabaseManager(cfg.resolved_db_path)
         applied = db.migrate()
@@ -59,4 +61,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects.router, prefix="/api/v1")
     app.include_router(sources.router, prefix="/api/v1")
     app.include_router(models.router, prefix="/api/v1")
+    app.include_router(analyses.router, prefix="/api/v1")
+    app.include_router(artifacts.router, prefix="/api/v1")
     return app

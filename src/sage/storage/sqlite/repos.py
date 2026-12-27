@@ -38,7 +38,7 @@ def _build_fts_query(raw_query: str) -> str | None:
     return " ".join(f'"{tok}"' for tok in tokens)
 
 
-def _translate_integrity_error(exc: sqlite3.IntegrityError, context: str) -> Exception:
+def translate_integrity_error(exc: sqlite3.IntegrityError, context: str) -> Exception:
     msg = str(exc)
     if "UNIQUE" in msg:
         return ConflictError(f"{context} already exists or violates uniqueness constraint")
@@ -80,7 +80,7 @@ class SQLiteWorkspaceRepository:
                     ),
                 )
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "Workspace") from exc
+            raise translate_integrity_error(exc, "Workspace") from exc
         return workspace
 
     def get(self, workspace_id: str) -> Workspace | None:
@@ -120,7 +120,7 @@ class SQLiteWorkspaceRepository:
                 if cur.rowcount == 0:
                     raise NotFoundError(f"Workspace not found: {workspace.id}")
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "Workspace") from exc
+            raise translate_integrity_error(exc, "Workspace") from exc
         return workspace
 
     def delete(self, workspace_id: str) -> bool:
@@ -162,7 +162,7 @@ class SQLiteClientRepository:
                     ),
                 )
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "Client") from exc
+            raise translate_integrity_error(exc, "Client") from exc
         return client
 
     def get(self, client_id: str) -> Client | None:
@@ -191,7 +191,7 @@ class SQLiteClientRepository:
                 if cur.rowcount == 0:
                     raise NotFoundError(f"Client not found: {client.id}")
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "Client") from exc
+            raise translate_integrity_error(exc, "Client") from exc
         return client
 
     def delete(self, client_id: str) -> bool:
@@ -240,7 +240,7 @@ class SQLiteProjectRepository:
                     ),
                 )
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "Project") from exc
+            raise translate_integrity_error(exc, "Project") from exc
         return project
 
     def get(self, project_id: str) -> Project | None:
@@ -291,7 +291,7 @@ class SQLiteProjectRepository:
                 if cur.rowcount == 0:
                     raise NotFoundError(f"Project not found: {project.id}")
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "Project") from exc
+            raise translate_integrity_error(exc, "Project") from exc
         return project
 
     def delete(self, project_id: str) -> bool:
@@ -351,7 +351,7 @@ class SQLiteModelConfigRepository:
                     ),
                 )
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "ModelConfiguration") from exc
+            raise translate_integrity_error(exc, "ModelConfiguration") from exc
         return config
 
     def get(self, config_id: str) -> ModelConfiguration | None:
@@ -408,7 +408,7 @@ class SQLiteModelConfigRepository:
                 if cur.rowcount == 0:
                     raise NotFoundError(f"ModelConfiguration not found: {config.id}")
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "ModelConfiguration") from exc
+            raise translate_integrity_error(exc, "ModelConfiguration") from exc
         return config
 
     def patch(self, config_id: str, updates: dict[str, Any]) -> ModelConfiguration:
@@ -451,7 +451,7 @@ class SQLiteModelConfigRepository:
                 )
                 return merged
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "ModelConfiguration") from exc
+            raise translate_integrity_error(exc, "ModelConfiguration") from exc
 
     def delete(self, config_id: str) -> bool:
         with self._db.session() as conn:
@@ -501,7 +501,7 @@ class SQLiteIntegrationConfigRepository:
                     ),
                 )
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "IntegrationConfiguration") from exc
+            raise translate_integrity_error(exc, "IntegrationConfiguration") from exc
         return config
 
     def get(self, config_id: str) -> IntegrationConfiguration | None:
@@ -542,7 +542,7 @@ class SQLiteIntegrationConfigRepository:
                 if cur.rowcount == 0:
                     raise NotFoundError(f"IntegrationConfiguration not found: {config.id}")
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "IntegrationConfiguration") from exc
+            raise translate_integrity_error(exc, "IntegrationConfiguration") from exc
         return config
 
     def delete(self, config_id: str) -> bool:
@@ -626,7 +626,7 @@ class SQLiteSourceRepository:
                         chunk.model_copy(update={"id": cur.lastrowid, "source_id": source.id})
                     )
         except sqlite3.IntegrityError as exc:
-            raise _translate_integrity_error(exc, "Source") from exc
+            raise translate_integrity_error(exc, "Source") from exc
         return source, saved_chunks
 
     def get(self, source_id: str) -> Source | None:
