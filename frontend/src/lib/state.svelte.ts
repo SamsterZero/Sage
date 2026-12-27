@@ -1,10 +1,12 @@
 import { createSageClient } from './api';
-import type { Project, Workspace } from './types';
+import type { Client, Project, Workspace } from './types';
 
 const LS_API_URL = 'sage.apiUrl';
 const LS_API_KEY = 'sage.apiKey';
 const LS_WORKSPACE_ID = 'sage.workspaceId';
+const LS_CLIENT_ID = 'sage.clientId';
 const LS_PROJECT_ID = 'sage.projectId';
+const LS_THEME = 'sage.theme';
 
 function readStorage(key: string, fallback = ''): string {
 	if (typeof window === 'undefined') return fallback;
@@ -24,13 +26,16 @@ class SageAppStore {
 	apiUrl = $state(readStorage(LS_API_URL, ''));
 	apiKey = $state(readStorage(LS_API_KEY, ''));
 	selectedWorkspaceId = $state(readStorage(LS_WORKSPACE_ID, ''));
+	selectedClientId = $state(readStorage(LS_CLIENT_ID, ''));
 	selectedProjectId = $state(readStorage(LS_PROJECT_ID, ''));
 	workspaces = $state<Workspace[]>([]);
+	clients = $state<Client[]>([]);
 	projects = $state<Project[]>([]);
 	loading = $state(false);
 	error = $state<string | null>(null);
 	newProblemOpen = $state(false);
 	newProjectOpen = $state(false);
+	theme = $state<'dark' | 'light'>(readStorage(LS_THEME, 'dark') === 'light' ? 'light' : 'dark');
 
 	get client() {
 		return createSageClient({
@@ -41,6 +46,10 @@ class SageAppStore {
 
 	get activeWorkspace(): Workspace | undefined {
 		return this.workspaces.find((w) => w.id === this.selectedWorkspaceId) ?? this.workspaces[0];
+	}
+
+	get activeClient(): Client | undefined {
+		return this.clients.find((c) => c.id === this.selectedClientId);
 	}
 
 	get activeProject(): Project | undefined {
@@ -59,9 +68,27 @@ class SageAppStore {
 		writeStorage(LS_WORKSPACE_ID, id);
 	}
 
+	selectClient(id: string): void {
+		this.selectedClientId = id;
+		writeStorage(LS_CLIENT_ID, id);
+	}
+
 	selectProject(id: string): void {
 		this.selectedProjectId = id;
 		writeStorage(LS_PROJECT_ID, id);
+	}
+
+	applyTheme(): void {
+		if (typeof document !== 'undefined') {
+			document.documentElement.dataset.theme = this.theme;
+			document.documentElement.style.colorScheme = this.theme;
+		}
+	}
+
+	toggleTheme(): void {
+		this.theme = this.theme === 'dark' ? 'light' : 'dark';
+		writeStorage(LS_THEME, this.theme);
+		this.applyTheme();
 	}
 
 	async refreshContext(): Promise<void> {
@@ -75,7 +102,14 @@ class SageAppStore {
 				this.selectWorkspace(this.activeWorkspace.id);
 			}
 			if (this.activeWorkspace) {
-				this.projects = await this.client.listProjects(this.activeWorkspace.id);
+				this.clients = await this.client.listClients(this.activeWorkspace.id);
+				if (this.selectedClientId && !this.clients.some((c) => c.id === this.selectedClientId)) {
+					this.selectClient('');
+				}
+				this.projects = await this.client.listProjects(
+					this.activeWorkspace.id,
+					this.selectedClientId || undefined
+				);
 				if (
 					this.projects.length > 0 &&
 					!this.projects.some((p) => p.id === this.selectedProjectId)
@@ -83,6 +117,7 @@ class SageAppStore {
 					this.selectProject(this.projects[0].id);
 				}
 			} else {
+				this.clients = [];
 				this.projects = [];
 			}
 		} catch (err) {

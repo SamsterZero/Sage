@@ -5,11 +5,12 @@
 		FolderKanban,
 		Layers,
 		LayoutDashboard,
+		Moon,
 		PlusCircle,
 		Settings,
 		Sparkles,
-		Users,
-		Workflow
+		Sun,
+		Users
 	} from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { Toaster } from 'svelte-sonner';
@@ -23,7 +24,6 @@
 
 	const primaryNav = [
 		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
-		{ href: '/workspace', label: 'Problem Workspace', icon: Workflow },
 		{ href: '/projects', label: 'Projects', icon: FolderKanban }
 	];
 
@@ -35,6 +35,7 @@
 	];
 
 	onMount(() => {
+		appStore.applyTheme();
 		void appStore.refreshContext();
 	});
 </script>
@@ -65,6 +66,22 @@
 		{/each}
 
 		<div class="mt-auto pt-3">
+			<div class="mb-2 flex items-center justify-end px-1">
+				<button
+					type="button"
+					class="secondary"
+					style="padding: 0.35rem 0.55rem;"
+					aria-label={appStore.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+					title={appStore.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+					onclick={() => appStore.toggleTheme()}
+				>
+					{#if appStore.theme === 'dark'}
+						<Sun class="h-4 w-4 text-amber-300" />
+					{:else}
+						<Moon class="h-4 w-4 text-slate-700" />
+					{/if}
+				</button>
+			</div>
 			<div class="mb-2 border-t border-slate-800"></div>
 			<ContextSwitcher />
 		</div>
@@ -80,16 +97,22 @@
 	</div>
 </div>
 
-<button
-	type="button"
-	class="fixed right-6 bottom-6 z-40 inline-flex items-center gap-2 rounded-full bg-teal-500 px-5 py-3 text-sm font-semibold text-slate-950 shadow-xl transition-all hover:scale-105 hover:bg-teal-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 cursor-pointer"
-	aria-label="New Problem"
-	onclick={() => (appStore.newProblemOpen = true)}
->
-	<PlusCircle class="h-5 w-5" />
-	<span>New Problem</span>
-</button>
+{#if page.url.pathname !== '/workspace'}
+	<button
+		type="button"
+		class="group fixed right-6 bottom-6 z-40 inline-flex h-12 items-center rounded-full bg-[var(--accent-strong)] px-3.5 text-sm font-semibold text-white shadow-xl transition-all duration-300 ease-out hover:bg-[var(--accent)] hover:px-5 focus-visible:px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+		aria-label="New Problem"
+		onclick={() => (appStore.newProblemOpen = true)}
+	>
+		<PlusCircle class="h-5 w-5 shrink-0" />
+		<span
+			class="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover:ml-2 group-hover:max-w-36 group-hover:opacity-100 group-focus-visible:ml-2 group-focus-visible:max-w-36 group-focus-visible:opacity-100"
+		>
+			New Problem
+		</span>
+	</button>
+{/if}
 
 <NewProjectDialog bind:open={appStore.newProjectOpen} />
 <NewProblemDialog bind:open={appStore.newProblemOpen} />
-<Toaster theme="dark" richColors position="top-right" />
+<Toaster theme={appStore.theme} richColors position="top-right" />

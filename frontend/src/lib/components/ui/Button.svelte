@@ -23,11 +23,14 @@
 
 	const variantClasses: Record<Variant, string> = {
 		default: 'bg-teal-600 text-white hover:bg-teal-500 shadow-xs',
-		secondary: 'bg-slate-800 text-slate-100 border border-slate-700 hover:bg-slate-700',
-		outline: 'border border-slate-700 bg-transparent text-slate-200 hover:bg-slate-800',
+		secondary:
+			'bg-[var(--surface-alt)] text-[var(--text)] border border-[var(--border)] hover:bg-[var(--border)]',
+		outline:
+			'border border-[var(--border)] bg-transparent text-[var(--text)] hover:bg-[var(--surface-alt)]',
 		destructive: 'bg-rose-600 text-white hover:bg-rose-500 shadow-xs',
 		success: 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-xs',
-		ghost: 'bg-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white'
+		ghost:
+			'bg-transparent text-[var(--muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)]'
 	};
 
 	const sizeClasses: Record<Size, string> = {

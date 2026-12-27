@@ -174,14 +174,14 @@
 					'rounded-xl border-2 border-dashed p-5 text-center transition-colors',
 					dragging
 						? 'border-teal-400 bg-teal-500/10'
-						: 'border-slate-700 bg-slate-950/50 hover:border-slate-600'
+						: 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--muted)]'
 				]}
 			>
 				<Upload class="mx-auto mb-2 h-6 w-6 text-teal-400" />
-				<p class="text-xs text-slate-200" style="margin: 0 0 0.5rem;">
+				<p class="text-xs text-[var(--text)]" style="margin: 0 0 0.5rem;">
 					Drag and drop files here, or browse from your computer
 				</p>
-				<label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-700">
+				<label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--border)]">
 					<span>Select Files</span>
 					<input
 						type="file"

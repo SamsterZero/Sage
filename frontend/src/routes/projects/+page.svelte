@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { FolderKanban, Plus, Trash2 } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
+	import { goto } from '$app/navigation';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import { appStore } from '$lib/state.svelte';
@@ -9,6 +10,11 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 	let confirmDeleteProject = $state<Project | null>(null);
+
+	async function openProject(id: string) {
+		appStore.selectProject(id);
+		await goto('/workspace');
+	}
 
 	async function setStatus(id: string, status: ProjectStatus) {
 		try {
@@ -84,7 +90,10 @@
 			</thead>
 			<tbody>
 				{#each appStore.projects as p (p.id)}
-					<tr>
+					<tr
+						class="cursor-pointer transition-colors hover:bg-[var(--surface-alt)]"
+						onclick={() => void openProject(p.id)}
+					>
 						<td>
 							<strong>{p.name}</strong>
 							{#if p.description}
@@ -94,6 +103,7 @@
 						<td>
 							<select
 								value={p.status}
+								onclick={(e) => e.stopPropagation()}
 								onchange={(e) =>
 									setStatus(p.id, (e.currentTarget as HTMLSelectElement).value as ProjectStatus)}
 							>
@@ -107,15 +117,21 @@
 								<Button
 									variant="secondary"
 									size="sm"
-									onclick={() => appStore.selectProject(p.id)}
+									onclick={(e) => {
+										e.stopPropagation();
+										void openProject(p.id);
+									}}
 								>
-									Select
+									Open
 								</Button>
 								<Button
 									variant="ghost"
 									size="sm"
 									class="text-slate-400 hover:text-rose-400"
-									onclick={() => (confirmDeleteProject = p)}
+									onclick={(e) => {
+										e.stopPropagation();
+										confirmDeleteProject = p;
+									}}
 								>
 									<Trash2 class="h-3.5 w-3.5" />
 									Delete

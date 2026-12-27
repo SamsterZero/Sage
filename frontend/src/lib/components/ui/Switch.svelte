@@ -22,7 +22,7 @@
 <label
 	for={switchId}
 	class={cn(
-		'inline-flex items-center gap-2.5 text-sm font-normal text-slate-200 select-none cursor-pointer',
+		'inline-flex items-center gap-2.5 text-sm font-normal text-[var(--text)] select-none cursor-pointer',
 		disabled && 'opacity-50 cursor-not-allowed',
 		className
 	)}
@@ -34,8 +34,8 @@
 		{disabled}
 		class={cn(
 			'peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200',
-			'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950',
-			checked ? 'bg-teal-500' : 'bg-slate-700'
+			'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]',
+			checked ? 'bg-teal-500' : 'bg-[var(--border)]'
 		)}
 	>
 		<SwitchPrimitive.Thumb

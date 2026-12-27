@@ -481,7 +481,7 @@
 			<Card class="stack">
 				<div class="row" style="justify-content: space-between; align-items: flex-start;">
 					<div class="row" style="gap: 0.75rem;">
-						<div class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-950 text-teal-400">
+						<div class="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--accent)]">
 							<ProviderIcon provider={m.provider_type} size={22} />
 						</div>
 						<div>
@@ -643,8 +643,8 @@
 						class={[
 							'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors cursor-pointer',
 							providerType === p.provider_type
-								? 'border-teal-400 bg-teal-500/15 text-teal-200'
-								: 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-600 hover:bg-slate-800/70'
+								? 'border-[var(--accent)] bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]'
+								: 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)]'
 						]}
 					>
 						<ProviderIcon provider={p.provider_type} size={16} />

@@ -21,9 +21,10 @@
 			class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs transition-opacity"
 		/>
 		<DialogPrimitive.Content
+			style="background: var(--surface); border-color: var(--border); color: var(--text);"
 			class={cn(
 				'fixed top-0 right-0 z-50 flex h-full w-full max-w-xl flex-col',
-				'border-l border-slate-800 bg-slate-900 p-6 shadow-2xl overflow-y-auto',
+				'border-l p-6 shadow-2xl overflow-y-auto',
 				'focus:outline-none',
 				className
 			)}

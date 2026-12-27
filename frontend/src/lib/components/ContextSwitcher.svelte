@@ -21,12 +21,12 @@
 			: 'No workspace'
 	);
 
-	const projectLabel = $derived(appStore.activeProject?.name ?? 'No problems yet');
+	const clientLabel = $derived(appStore.activeClient?.name ?? 'All clients');
 
-	const filteredProjects = $derived.by(() => {
+	const filteredClients = $derived.by(() => {
 		const q = search.trim().toLowerCase();
-		if (!q || appStore.projects.length <= 7) return appStore.projects;
-		return appStore.projects.filter((p) => p.name.toLowerCase().includes(q));
+		if (!q || appStore.clients.length <= 7) return appStore.clients;
+		return appStore.clients.filter((c) => c.name.toLowerCase().includes(q));
 	});
 
 	async function toggle() {
@@ -60,12 +60,14 @@
 
 	async function selectWorkspace(id: string) {
 		appStore.selectWorkspace(id);
+		appStore.selectClient('');
 		await appStore.refreshContext();
 	}
 
-	function selectProject(id: string) {
-		appStore.selectProject(id);
+	async function selectClient(id: string) {
+		appStore.selectClient(id);
 		close();
+		await appStore.refreshContext();
 	}
 
 	function handleWindowClick(e: MouseEvent) {
@@ -117,26 +119,26 @@
 	type="button"
 	aria-haspopup="listbox"
 	aria-expanded={open}
-	title={`${workspaceLabel} — ${projectLabel}`}
+	title={`${workspaceLabel} — ${clientLabel}`}
 	onclick={toggle}
-	class="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-slate-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer"
+	class="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer"
 >
 	<span class="min-w-0 flex-1">
-		<span class="block truncate text-[11px] leading-tight text-slate-400">{workspaceLabel}</span>
-		<span class="block truncate text-sm font-medium leading-snug text-slate-100">
-			{projectLabel}
+		<span class="block truncate text-[11px] leading-tight text-[var(--muted)]">{workspaceLabel}</span>
+		<span class="block truncate text-sm font-medium leading-snug text-[var(--text)]">
+			{clientLabel}
 		</span>
 	</span>
-	<ChevronsUpDown class="h-4 w-4 shrink-0 text-slate-400" />
+	<ChevronsUpDown class="h-4 w-4 shrink-0 text-[var(--muted)]" />
 </button>
 
 {#if open}
 	<div
 		bind:this={popoverEl}
 		role="listbox"
-		aria-label="Workspace and Problem switcher"
-		style={`${popoverPos.top !== undefined ? `top: ${popoverPos.top}px;` : `bottom: ${popoverPos.bottom ?? 8}px;`} left: ${popoverPos.left}px;`}
-		class="fixed z-50 w-80 max-w-[calc(100vw-1rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl"
+		aria-label="Workspace and Client switcher"
+		style={`${popoverPos.top !== undefined ? `top: ${popoverPos.top}px;` : `bottom: ${popoverPos.bottom ?? 8}px;`} left: ${popoverPos.left}px; background: var(--surface); border-color: var(--border); color: var(--text);`}
+		class="fixed z-50 w-80 max-w-[calc(100vw-1rem)] max-h-[70vh] overflow-y-auto rounded-xl border p-2 shadow-2xl"
 	>
 		<div class="px-2 py-1 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
 			Workspaces
@@ -151,8 +153,8 @@
 					class={[
 						'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer',
 						appStore.activeWorkspace?.id === ws.id
-							? 'bg-teal-500/15 text-teal-200'
-							: 'text-slate-200 hover:bg-slate-800'
+							? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]'
+							: 'text-[var(--text)] hover:bg-[var(--surface-alt)]'
 					]}
 				>
 					<span class="truncate">
@@ -168,47 +170,65 @@
 		<div class="my-2 border-t border-slate-800"></div>
 
 		<div class="px-2 py-1 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-			Problems
+			Clients
 		</div>
 
-		{#if appStore.projects.length > 7}
+		{#if appStore.clients.length > 7}
 			<div class="relative mb-1.5 px-1">
 				<Search class="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-slate-400" />
 				<input
 					type="search"
 					bind:value={search}
-					placeholder="Filter problems..."
+					placeholder="Filter clients..."
 					style="padding-left: 2rem; font-size: 0.8rem;"
 				/>
 			</div>
 		{/if}
 
-		{#if appStore.projects.length === 0}
-			<div class="px-2.5 py-2 text-xs text-slate-400">No problems yet</div>
-		{:else if filteredProjects.length === 0}
-			<div class="px-2.5 py-2 text-xs text-slate-400">No matching problems</div>
-		{:else}
-			<div class="stack" style="gap: 0.15rem;">
-				{#each filteredProjects as p (p.id)}
+		<div class="stack" style="gap: 0.15rem;">
+			<button
+				type="button"
+				role="option"
+				aria-selected={!appStore.selectedClientId}
+				onclick={() => void selectClient('')}
+				class={[
+					'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer',
+					!appStore.selectedClientId
+						? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]'
+						: 'text-[var(--text)] hover:bg-[var(--surface-alt)]'
+				]}
+			>
+				<span class="truncate">All clients</span>
+				{#if !appStore.selectedClientId}
+					<Check class="h-3.5 w-3.5 shrink-0 text-teal-400" />
+				{/if}
+			</button>
+
+			{#if appStore.clients.length === 0}
+				<div class="px-2.5 py-1.5 text-xs text-slate-400">No clients yet</div>
+			{:else if filteredClients.length === 0}
+				<div class="px-2.5 py-1.5 text-xs text-slate-400">No matching clients</div>
+			{:else}
+				{#each filteredClients as c (c.id)}
 					<button
 						type="button"
 						role="option"
-						aria-selected={appStore.activeProject?.id === p.id}
-						onclick={() => selectProject(p.id)}
+						aria-selected={appStore.selectedClientId === c.id}
+						onclick={() => void selectClient(c.id)}
 						class={[
 							'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer',
-							appStore.activeProject?.id === p.id
-								? 'bg-teal-500/15 text-teal-200'
-								: 'text-slate-200 hover:bg-slate-800'
+							appStore.selectedClientId === c.id
+								? 'bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]'
+								: 'text-[var(--text)] hover:bg-[var(--surface-alt)]'
 						]}
 					>
-						<span class="truncate">{p.name}</span>
-						{#if appStore.activeProject?.id === p.id}
+						<span class="truncate">{c.name}</span>
+						{#if appStore.selectedClientId === c.id}
 							<Check class="h-3.5 w-3.5 shrink-0 text-teal-400" />
 						{/if}
 					</button>
 				{/each}
-			</div>
-		{/if}
+			{/if}
+		</div>
 	</div>
 {/if}

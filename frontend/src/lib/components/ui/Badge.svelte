@@ -13,10 +13,11 @@
 	let { variant = 'default', class: className, children }: Props = $props();
 
 	const variantClasses: Record<Variant, string> = {
-		default: 'bg-slate-800 text-slate-200 border-slate-700',
-		ok: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40',
-		warn: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
-		danger: 'bg-rose-500/15 text-rose-400 border-rose-500/40'
+		default: 'bg-[var(--surface-alt)] text-[var(--text)] border-[var(--border)]',
+		ok: 'bg-[var(--badge-ok-bg)] text-[var(--badge-ok-text)] border-[var(--badge-ok-border)]',
+		warn: 'bg-[var(--badge-warn-bg)] text-[var(--badge-warn-text)] border-[var(--badge-warn-border)]',
+		danger:
+			'bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)] border-[var(--badge-danger-border)]'
 	};
 </script>
 

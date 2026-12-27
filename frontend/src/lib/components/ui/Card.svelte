@@ -12,7 +12,7 @@
 
 <div
 	class={cn(
-		'rounded-xl border border-slate-800 bg-slate-900/80 p-5 shadow-sm backdrop-blur-xs',
+		'rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] p-5 shadow-sm',
 		className
 	)}
 >

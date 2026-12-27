@@ -2,19 +2,19 @@
 	import {
 		Bot,
 		CheckCircle2,
+		ChevronLeft,
 		Download,
 		FileText,
-		FolderKanban,
 		GitBranch,
 		ListChecks,
+		Lock,
 		Play,
-		Plus,
 		RefreshCw,
 		Search,
-		Upload,
-		Workflow
+		Upload
 	} from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
+	import { goto } from '$app/navigation';
 	import ArtifactPanel from '$lib/components/ArtifactPanel.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
@@ -47,6 +47,7 @@
 	let executions = $state<AgentExecution[]>([]);
 	let artifacts = $state<AgentArtifact[]>([]);
 	let approvals = $state<Approval[]>([]);
+	let showFullDesc = $state(false);
 
 	// Contextual dialogs & drawers
 	let openEvidenceDrawer = $state(false);
@@ -255,43 +256,135 @@
 		const cls = statusBadgeClass(status);
 		return cls === 'ok' || cls === 'warn' || cls === 'danger' ? cls : 'default';
 	}
+	const STAGE_LABELS: Record<string, string> = {
+		problem_analysis: 'Problem Analysis',
+		solution_design: 'Solution Design',
+		implementation_plan: 'Implementation Plan',
+		final_review: 'Final Review'
+	};
+
+	const AGENT_LABELS: Record<string, string> = {
+		problem_analyst: 'Problem Analyst',
+		solution_architect: 'Solution Architect',
+		implementation_planner: 'Implementation Planner'
+	};
+
+	function formatStage(stage: string): string {
+		return STAGE_LABELS[stage] ?? stage;
+	}
+
+	function formatAgent(agent: string): string {
+		return AGENT_LABELS[agent] ?? agent;
+	}
+
+	function formatStatus(status: string): string {
+		if (!status) return status;
+		return status.charAt(0).toUpperCase() + status.slice(1).replaceAll('_', ' ');
+	}
+
+	function formatRunLabel(r: AnalysisRun): string {
+		const ts = r.created_at
+			? new Date(r.created_at).toLocaleString([], {
+					month: 'short',
+					day: 'numeric',
+					hour: '2-digit',
+					minute: '2-digit'
+				})
+			: '';
+		return `${r.id.slice(0, 8)}${ts ? ` · ${ts}` : ''} — ${formatStage(r.current_stage)}`;
+	}
+
+	const showAttemptStageCol = $derived(new Set(executions.map((e) => e.stage)).size > 1);
+
+	function isConnectionError(msg: string): boolean {
+		return /connect|refused|timed?\s*out|unreachable|failed to query|errno/i.test(msg);
+	}
+
+	const solutionStageLocked = $derived(
+		solutionDesigns.length === 0 &&
+			!problemBriefs.some((b) => b.status === 'approved') &&
+			activeRun?.current_stage !== 'solution_design' &&
+			activeRun?.current_stage !== 'implementation_plan' &&
+			activeRun?.current_stage !== 'final_review'
+	);
+
+	const planStageLocked = $derived(
+		implementationPlans.length === 0 &&
+			!solutionDesigns.some((d) => d.status === 'approved') &&
+			activeRun?.current_stage !== 'implementation_plan' &&
+			activeRun?.current_stage !== 'final_review'
+	);
+
+	function goBack() {
+		if (typeof window !== 'undefined' && window.history.length > 1) {
+			window.history.back();
+		} else {
+			void goto('/projects');
+		}
+	}
 </script>
 
 {#if !appStore.activeProject}
 	<Card class="stack">
 		<h1>
-			<Workflow class="h-6 w-6 text-teal-400" />
+			<button
+				type="button"
+				class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-200 transition-colors hover:bg-slate-800 cursor-pointer"
+				aria-label="Back"
+				onclick={goBack}
+			>
+				<ChevronLeft class="h-4 w-4" />
+			</button>
 			Problem Workspace
 		</h1>
-		<p class="muted">No problem selected yet. Start a new problem to begin.</p>
-		<div>
-			<Button onclick={() => (appStore.newProblemOpen = true)}>
-				<Plus class="h-4 w-4" />
-				Start a New Problem
-			</Button>
-		</div>
+		<p class="muted" style="margin: 0;">
+			No problem selected yet. Select a project from Projects or Dashboard to begin.
+		</p>
 	</Card>
 {:else}
-	<div class="row" style="justify-content: space-between;">
-		<div>
-			<h1>
-				<FolderKanban class="h-6 w-6 text-teal-400" />
-				{appStore.activeProject.name}
+	<div class="stack" style="gap: 0.4rem;">
+		<div class="row" style="justify-content: space-between; align-items: center; gap: 1rem;">
+			<h1 class="min-w-0 flex-1" style="margin: 0;">
+				<button
+					type="button"
+					class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] transition-colors hover:bg-[var(--border)] cursor-pointer"
+					aria-label="Back"
+					onclick={goBack}
+				>
+					<ChevronLeft class="h-4 w-4" />
+				</button>
+				<span class="truncate">{appStore.activeProject.name}</span>
 			</h1>
-			{#if appStore.activeProject.description}
-				<p class="muted" style="margin: 0;">{appStore.activeProject.description}</p>
-			{/if}
+			<div class="row shrink-0" style="flex-wrap: nowrap;">
+				<Button variant="secondary" size="sm" onclick={() => (openEvidenceDrawer = true)}>
+					<FileText class="h-4 w-4" />
+					Evidence ({sources.length})
+				</Button>
+				<Button size="sm" onclick={() => (openStartRunDialog = true)}>
+					<Play class="h-4 w-4" />
+					New Run
+				</Button>
+			</div>
 		</div>
-		<div class="row">
-			<Button variant="secondary" size="sm" onclick={() => (openEvidenceDrawer = true)}>
-				<FileText class="h-4 w-4" />
-				Evidence ({sources.length})
-			</Button>
-			<Button size="sm" onclick={() => (openStartRunDialog = true)}>
-				<Play class="h-4 w-4" />
-				New Run
-			</Button>
-		</div>
+		{#if appStore.activeProject.description}
+			<div class="w-full">
+				<p
+					class={['muted w-full', !showFullDesc && 'line-clamp-2']}
+					style="margin: 0;"
+				>
+					{appStore.activeProject.description}
+				</p>
+				{#if appStore.activeProject.description.length > 140}
+					<button
+						type="button"
+						class="show-more-btn"
+						onclick={() => (showFullDesc = !showFullDesc)}
+					>
+						{showFullDesc ? 'Show less' : 'Show more'}
+					</button>
+				{/if}
+			</div>
+		{/if}
 	</div>
 
 	{#if error}
@@ -302,68 +395,71 @@
 	<div class="grid-3">
 		<button
 			type="button"
-			class={[
-				'card text-left transition-colors cursor-pointer',
-				activeStageTab === 'problem_analysis' ? 'border-teal-500/60 bg-teal-500/10' : ''
-			]}
+			class={['stage-tab', activeStageTab === 'problem_analysis' && 'selected']}
 			onclick={() => (activeStageTab = 'problem_analysis')}
 		>
-			<div class="row" style="justify-content: space-between;">
+			<div class="stage-tab-header">
 				<span class="row font-semibold">
 					<Bot class="h-4 w-4 text-teal-400" />
 					1. Problem Analysis
 				</span>
 				{#if problemBriefs.length > 0}
 					<Badge variant={badgeVariant(problemBriefs[problemBriefs.length - 1].status)}>
-						{problemBriefs[problemBriefs.length - 1].status}
+						{formatStatus(problemBriefs[problemBriefs.length - 1].status)}
 					</Badge>
 				{/if}
 			</div>
-			<div class="muted" style="margin-top: 0.35rem;">Problem Brief & clarification questions</div>
+			<div class="stage-tab-desc">Problem Brief &amp; clarification questions</div>
 		</button>
 
 		<button
 			type="button"
 			class={[
-				'card text-left transition-colors cursor-pointer',
-				activeStageTab === 'solution_design' ? 'border-teal-500/60 bg-teal-500/10' : ''
+				'stage-tab',
+				activeStageTab === 'solution_design' && 'selected',
+				solutionStageLocked && 'locked'
 			]}
 			onclick={() => (activeStageTab = 'solution_design')}
 		>
-			<div class="row" style="justify-content: space-between;">
+			<div class="stage-tab-header">
 				<span class="row font-semibold">
 					<GitBranch class="h-4 w-4 text-teal-400" />
 					2. Solution Design
 				</span>
 				{#if solutionDesigns.length > 0}
 					<Badge variant={badgeVariant(solutionDesigns[solutionDesigns.length - 1].status)}>
-						{solutionDesigns[solutionDesigns.length - 1].status}
+						{formatStatus(solutionDesigns[solutionDesigns.length - 1].status)}
 					</Badge>
+				{:else if solutionStageLocked}
+					<Lock class="h-3.5 w-3.5 text-slate-500" />
 				{/if}
 			</div>
-			<div class="muted" style="margin-top: 0.35rem;">Alternatives, trade-offs & recommendation</div>
+			<div class="stage-tab-desc">Alternatives, trade-offs &amp; recommendation</div>
 		</button>
 
 		<button
 			type="button"
 			class={[
-				'card text-left transition-colors cursor-pointer',
-				activeStageTab === 'implementation_plan' ? 'border-teal-500/60 bg-teal-500/10' : ''
+				'stage-tab',
+				activeStageTab === 'implementation_plan' && 'selected',
+				planStageLocked && 'locked'
 			]}
 			onclick={() => (activeStageTab = 'implementation_plan')}
 		>
-			<div class="row" style="justify-content: space-between;">
+			<div class="stage-tab-header">
 				<span class="row font-semibold">
 					<ListChecks class="h-4 w-4 text-teal-400" />
 					3. Implementation Plan
 				</span>
 				{#if implementationPlans.length > 0}
 					<Badge variant={badgeVariant(implementationPlans[implementationPlans.length - 1].status)}>
-						{implementationPlans[implementationPlans.length - 1].status}
+						{formatStatus(implementationPlans[implementationPlans.length - 1].status)}
 					</Badge>
+				{:else if planStageLocked}
+					<Lock class="h-3.5 w-3.5 text-slate-500" />
 				{/if}
 			</div>
-			<div class="muted" style="margin-top: 0.35rem;">Phases, tasks, criteria & export</div>
+			<div class="stage-tab-desc">Phases, tasks, criteria &amp; export</div>
 		</button>
 	</div>
 
@@ -371,15 +467,21 @@
 		<Card class="stack">
 			<div class="row" style="justify-content: space-between;">
 				<div class="row">
-					<label style="flex-direction: row; align-items: center; gap: 0.5rem;">
-						<span>Run</span>
-						<select bind:value={selectedRunId}>
-							{#each runs as r (r.id)}
-								<option value={r.id}>{r.id.slice(0, 8)} — {r.current_stage} ({r.status})</option>
-							{/each}
-						</select>
-					</label>
-					<Badge variant={badgeVariant(activeRun.status)}>{activeRun.status}</Badge>
+					{#if runs.length === 1}
+						<span class="text-sm font-medium text-slate-200">
+							Run {formatRunLabel(runs[0])}
+						</span>
+					{:else}
+						<label style="flex-direction: row; align-items: center; gap: 0.5rem;">
+							<span>Run</span>
+							<select bind:value={selectedRunId} class="run-select">
+								{#each runs as r (r.id)}
+									<option value={r.id}>{formatRunLabel(r)}</option>
+								{/each}
+							</select>
+						</label>
+					{/if}
+					<Badge variant={badgeVariant(activeRun.status)}>{formatStatus(activeRun.status)}</Badge>
 					{#if activeRun.status === 'completed'}
 						<span class="row text-xs text-emerald-400">
 							<CheckCircle2 class="h-4 w-4" />
@@ -404,34 +506,58 @@
 			</div>
 
 			{#if activeRun.error_message}
-				<div class="error-banner">{activeRun.error_message}</div>
+				<div class="error-banner stack" style="gap: 0.45rem;">
+					<div class="row" style="justify-content: space-between;">
+						<strong>
+							{isConnectionError(activeRun.error_message)
+								? "Couldn't connect to the model"
+								: 'Run failed'}
+						</strong>
+						<a href="/models" class="text-xs font-medium text-[var(--accent)] underline">
+							AI Providers →
+						</a>
+					</div>
+					<details class="text-xs">
+						<summary class="cursor-pointer opacity-80 hover:opacity-100">Details</summary>
+						<p class="mt-1.5 break-all font-mono text-[11px] opacity-90" style="margin-bottom: 0;">
+							{activeRun.error_message}
+						</p>
+					</details>
+				</div>
 			{/if}
 
 			{#if executions.length > 0}
-				<table>
-					<thead>
-						<tr>
-							<th>Agent</th>
-							<th>Stage</th>
-							<th>Attempt</th>
-							<th>Status</th>
-							<th>Tokens</th>
-							<th>Duration</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each executions as ex (ex.id)}
+				<details>
+					<summary class="cursor-pointer text-xs font-medium text-slate-300 hover:text-slate-100">
+						{executions.length} {executions.length === 1 ? 'attempt' : 'attempts'}
+					</summary>
+					<table class="mt-2">
+						<thead>
 							<tr>
-								<td>{ex.agent_name}</td>
-								<td>{ex.stage}</td>
-								<td>#{ex.attempt}</td>
-								<td><Badge variant={badgeVariant(ex.status)}>{ex.status}</Badge></td>
-								<td class="muted">{ex.prompt_tokens ?? '—'} / {ex.completion_tokens ?? '—'}</td>
-								<td class="muted">{ex.duration_ms ? `${ex.duration_ms} ms` : '—'}</td>
+								<th>Agent</th>
+								{#if showAttemptStageCol}
+									<th>Stage</th>
+								{/if}
+								<th>Attempt</th>
+								<th>Tokens</th>
+								<th>Duration</th>
 							</tr>
-						{/each}
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							{#each executions as ex (ex.id)}
+								<tr>
+									<td>{formatAgent(ex.agent_name)}</td>
+									{#if showAttemptStageCol}
+										<td>{formatStage(ex.stage)}</td>
+									{/if}
+									<td>#{ex.attempt}</td>
+									<td class="muted">{ex.prompt_tokens ?? '—'} / {ex.completion_tokens ?? '—'}</td>
+									<td class="muted">{ex.duration_ms ? `${ex.duration_ms} ms` : '—'}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</details>
 			{:else}
 				<p class="muted" style="margin: 0;">
 					Queued for <code>sage-worker</code>. Refresh once the worker processes this stage.
@@ -608,3 +734,85 @@
 		</div>
 	</Sheet>
 {/if}
+
+<style>
+	.stage-tab {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		justify-content: center;
+		gap: 0.3rem;
+		min-height: 90px;
+		width: 100%;
+		padding: 0.75rem 1rem;
+		border-radius: 12px;
+		border: 1px solid var(--border);
+		background: transparent;
+		color: var(--text);
+		text-align: left;
+		cursor: pointer;
+		transition:
+			border-color 0.15s,
+			background-color 0.15s;
+	}
+
+	.stage-tab:hover {
+		border-color: #475569;
+	}
+
+	.stage-tab.locked {
+		background: transparent;
+		border-color: var(--border);
+		color: var(--stage-locked-text);
+	}
+
+	.stage-tab.selected {
+		border-color: var(--accent);
+		background: rgba(20, 184, 166, 0.12);
+		color: var(--stage-selected-text);
+	}
+
+	.stage-tab-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		width: 100%;
+	}
+
+	.stage-tab-desc {
+		font-size: 0.8rem;
+		color: var(--muted);
+		font-weight: 400;
+	}
+
+	.run-select {
+		color-scheme: dark;
+	}
+
+	.show-more-btn {
+		margin-top: 0.25rem;
+		margin-left: -0.35rem;
+		background: transparent;
+		border: none;
+		padding: 0.15rem 0.35rem;
+		border-radius: 6px;
+		color: #2dd4bf;
+		font-size: 0.78rem;
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.show-more-btn:hover {
+		color: #5eead4;
+	}
+
+	.show-more-btn:focus {
+		outline: none;
+	}
+
+	.show-more-btn:focus-visible {
+		outline: 2px solid #2dd4bf;
+		outline-offset: 2px;
+	}
+</style>

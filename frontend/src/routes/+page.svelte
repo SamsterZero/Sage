@@ -128,7 +128,7 @@
 			<tbody>
 				{#each appStore.projects as p (p.id)}
 					<tr
-						class="cursor-pointer transition-colors hover:bg-slate-800/50"
+						class="cursor-pointer transition-colors hover:bg-[var(--surface-alt)]"
 						onclick={() => void openProblem(p.id)}
 					>
 						<td>
