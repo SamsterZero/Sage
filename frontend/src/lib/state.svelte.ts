@@ -7,6 +7,7 @@ const LS_WORKSPACE_ID = 'sage.workspaceId';
 const LS_CLIENT_ID = 'sage.clientId';
 const LS_PROJECT_ID = 'sage.projectId';
 const LS_THEME = 'sage.theme';
+const LS_SIDEBAR = 'sage.sidebarCollapsed';
 
 function readStorage(key: string, fallback = ''): string {
 	if (typeof window === 'undefined') return fallback;
@@ -36,6 +37,7 @@ class SageAppStore {
 	newProblemOpen = $state(false);
 	newProjectOpen = $state(false);
 	theme = $state<'dark' | 'light'>(readStorage(LS_THEME, 'dark') === 'light' ? 'light' : 'dark');
+	sidebarCollapsed = $state(readStorage(LS_SIDEBAR, '') === 'true');
 
 	get client() {
 		return createSageClient({
@@ -89,6 +91,11 @@ class SageAppStore {
 		this.theme = this.theme === 'dark' ? 'light' : 'dark';
 		writeStorage(LS_THEME, this.theme);
 		this.applyTheme();
+	}
+
+	toggleSidebar(): void {
+		this.sidebarCollapsed = !this.sidebarCollapsed;
+		writeStorage(LS_SIDEBAR, String(this.sidebarCollapsed));
 	}
 
 	async refreshContext(): Promise<void> {

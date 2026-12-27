@@ -521,7 +521,7 @@
 								? "Couldn't connect to the model"
 								: 'Run failed'}
 						</strong>
-						<a href="/models" class="text-xs font-medium text-[var(--accent)] underline">
+						<a href="/settings" class="text-xs font-medium text-[var(--accent)] underline">
 							AI Providers →
 						</a>
 					</div>

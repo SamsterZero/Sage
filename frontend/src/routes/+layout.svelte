@@ -1,11 +1,12 @@
 <script lang="ts">
 	import '../app.css';
 	import {
-		Cpu,
 		FolderKanban,
 		Layers,
 		LayoutDashboard,
 		Moon,
+		PanelLeftClose,
+		PanelLeftOpen,
 		PlusCircle,
 		Settings,
 		Sparkles,
@@ -29,9 +30,7 @@
 
 	const adminNav = [
 		{ href: '/workspaces', label: 'Workspaces', icon: Layers },
-		{ href: '/clients', label: 'Clients', icon: Users },
-		{ href: '/models', label: 'AI Providers', icon: Cpu },
-		{ href: '/settings', label: 'Application Settings', icon: Settings }
+		{ href: '/clients', label: 'Clients', icon: Users }
 	];
 
 	onMount(() => {
@@ -40,16 +39,51 @@
 	});
 </script>
 
-<div class="shell">
+<div class={['shell', appStore.sidebarCollapsed && 'collapsed']}>
 	<aside class="sidebar">
-		<div class="brand">
-			<Sparkles class="h-5 w-5 text-teal-400" />
-			<span><span class="text-teal-400">SAGE</span> Solver</span>
+		<div
+			class="brand"
+			style={appStore.sidebarCollapsed
+				? 'justify-content: center;'
+				: 'justify-content: space-between;'}
+		>
+			{#if appStore.sidebarCollapsed}
+				<button
+					type="button"
+					class="sidebar-icon-btn group relative"
+					aria-label="Expand sidebar"
+					title="Expand sidebar"
+					onclick={() => appStore.toggleSidebar()}
+				>
+					<Sparkles
+						class="h-5 w-5 text-teal-400 transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"
+					/>
+					<PanelLeftOpen
+						class="absolute h-[18px] w-[18px] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+					/>
+				</button>
+			{:else}
+				<span class="row" style="gap: 0.5rem;">
+					<Sparkles class="h-5 w-5 shrink-0 text-teal-400" />
+					<span><span class="text-teal-400">SAGE</span> Solver</span>
+				</span>
+				<button
+					type="button"
+					class="sidebar-icon-btn"
+					aria-label="Collapse sidebar"
+					title="Collapse sidebar"
+					onclick={() => appStore.toggleSidebar()}
+				>
+					<PanelLeftClose class="h-[18px] w-[18px]" />
+				</button>
+			{/if}
 		</div>
 
 		{#each primaryNav as item (item.href)}
 			<a
 				href={item.href}
+				title={item.label}
+				aria-label={item.label}
 				class={[
 					'nav-link',
 					(item.href === '/'
@@ -58,40 +92,75 @@
 				]}
 			>
 				<item.icon class="h-4 w-4 shrink-0" />
-				<span>{item.label}</span>
+				{#if !appStore.sidebarCollapsed}
+					<span>{item.label}</span>
+				{/if}
 			</a>
 		{/each}
 
-		<div class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-			Administration
-		</div>
+		{#if !appStore.sidebarCollapsed}
+			<div class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+				Administration
+			</div>
+		{:else}
+			<div class="my-2 w-8 border-t border-[var(--border)]"></div>
+		{/if}
 
 		{#each adminNav as item (item.href)}
-			<a href={item.href} class={['nav-link', page.url.pathname === item.href && 'active']}>
+			<a
+				href={item.href}
+				title={item.label}
+				aria-label={item.label}
+				class={['nav-link', page.url.pathname === item.href && 'active']}
+			>
 				<item.icon class="h-4 w-4 shrink-0" />
-				<span>{item.label}</span>
+				{#if !appStore.sidebarCollapsed}
+					<span>{item.label}</span>
+				{/if}
 			</a>
 		{/each}
 
-		<div class="mt-auto pt-3">
-			<div class="mb-2 flex items-center justify-end px-1">
+		<div class={['mt-auto pt-3', appStore.sidebarCollapsed ? 'flex flex-col items-center gap-2' : 'w-full']}>
+			<a
+				href="/settings"
+				title="Settings"
+				aria-label="Settings"
+				class={[
+					'nav-link',
+					(page.url.pathname === '/settings' || page.url.pathname === '/models') && 'active'
+				]}
+			>
+				<Settings class="h-4 w-4 shrink-0" />
+				{#if !appStore.sidebarCollapsed}
+					<span>Settings</span>
+				{/if}
+			</a>
+
+			<div class={['my-2 w-full border-t border-[var(--border)]']}></div>
+
+			<div
+				class={[
+					'flex items-center',
+					appStore.sidebarCollapsed ? 'flex-col gap-1.5' : 'w-full gap-1.5'
+				]}
+			>
+				<div class={appStore.sidebarCollapsed ? '' : 'min-w-0 flex-1'}>
+					<ContextSwitcher collapsed={appStore.sidebarCollapsed} />
+				</div>
 				<button
 					type="button"
-					class="secondary"
-					style="padding: 0.35rem 0.55rem;"
+					class="sidebar-icon-btn"
 					aria-label={appStore.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
 					title={appStore.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
 					onclick={() => appStore.toggleTheme()}
 				>
 					{#if appStore.theme === 'dark'}
-						<Sun class="h-4 w-4 text-amber-300" />
+						<Sun class="h-[18px] w-[18px] text-amber-300" />
 					{:else}
-						<Moon class="h-4 w-4 text-slate-700" />
+						<Moon class="h-[18px] w-[18px]" />
 					{/if}
 				</button>
 			</div>
-			<div class="mb-2 border-t border-slate-800"></div>
-			<ContextSwitcher />
 		</div>
 	</aside>
 

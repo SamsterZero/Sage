@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { Check, ChevronsUpDown, Search } from '@lucide/svelte';
+	import { Briefcase, Check, ChevronsUpDown, Search } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import { appStore } from '$lib/state.svelte';
+
+	let { collapsed = false }: { collapsed?: boolean } = $props();
 
 	let open = $state(false);
 	let search = $state('');
@@ -121,15 +123,25 @@
 	aria-expanded={open}
 	title={`${workspaceLabel} — ${clientLabel}`}
 	onclick={toggle}
-	class="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 cursor-pointer"
+	style="background: transparent; border: none;"
+	class={[
+		'flex min-h-[48px] items-center rounded-lg transition-colors hover:bg-[var(--surface-alt)] focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer',
+		collapsed ? 'w-11 justify-center p-2' : 'w-full justify-between gap-2 px-2.5 py-1.5 text-left'
+	]}
 >
-	<span class="min-w-0 flex-1">
-		<span class="block truncate text-[11px] leading-tight text-[var(--muted)]">{workspaceLabel}</span>
-		<span class="block truncate text-sm font-medium leading-snug text-[var(--text)]">
-			{clientLabel}
+	{#if collapsed}
+		<Briefcase class="h-4 w-4 shrink-0 text-[var(--muted)]" />
+	{:else}
+		<span class="min-w-0 flex-1">
+			<span class="block truncate text-[11px] leading-tight text-[var(--muted)]">
+				{workspaceLabel}
+			</span>
+			<span class="block truncate text-sm font-medium leading-snug text-[var(--text)]">
+				{clientLabel}
+			</span>
 		</span>
-	</span>
-	<ChevronsUpDown class="h-4 w-4 shrink-0 text-[var(--muted)]" />
+		<ChevronsUpDown class="h-4 w-4 shrink-0 text-[var(--muted)]" />
+	{/if}
 </button>
 
 {#if open}
