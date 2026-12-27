@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { workspaceCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 
@@ -34,7 +35,7 @@
 			await appStore.refreshContext();
 			toast.success(`Workspace "${ws.name}" created`);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to create workspace';
+			error = toUserErrorMessage(err, 'Failed to create workspace');
 			toast.error(error);
 		} finally {
 			busy = false;
@@ -48,7 +49,7 @@
 			await appStore.refreshContext();
 			toast.success('Workspace deleted');
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to delete workspace';
+			error = toUserErrorMessage(err, 'Failed to delete workspace');
 			toast.error(error);
 		}
 	}

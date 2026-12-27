@@ -2,6 +2,7 @@
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/state';
 	import AIProvidersSection from '$lib/components/AIProvidersSection.svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { apiSettingsSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { HealthStatus } from '$lib/types';
@@ -30,7 +31,7 @@
 			toast.success('Connected to SAGE API');
 		} catch (err) {
 			health = null;
-			error = err instanceof Error ? err.message : 'Health check failed';
+			error = toUserErrorMessage(err, 'Health check failed');
 			toast.error(error);
 		}
 	}

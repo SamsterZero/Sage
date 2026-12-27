@@ -7,6 +7,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import Switch from '$lib/components/ui/Switch.svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { problemIntakeSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Client, ModelConfiguration } from '$lib/types';
@@ -105,7 +106,7 @@
 			);
 			await goto(`/projects/${res.project.id}`);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to create problem';
+			error = toUserErrorMessage(err, 'Failed to create problem');
 			toast.error(error);
 		} finally {
 			busy = false;

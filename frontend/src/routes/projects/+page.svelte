@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { appStore } from '$lib/state.svelte';
 	import type { Project, ProjectStatus } from '$lib/types';
 
@@ -22,7 +23,7 @@
 			await appStore.refreshContext();
 			toast.success(`Project marked ${status}`);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to update project';
+			error = toUserErrorMessage(err, 'Failed to update project');
 			toast.error(error);
 		}
 	}
@@ -38,7 +39,7 @@
 			await appStore.refreshContext();
 			toast.success(`Project "${target.name}" deleted`);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to delete project';
+			error = toUserErrorMessage(err, 'Failed to delete project');
 			toast.error(error);
 		} finally {
 			busy = false;

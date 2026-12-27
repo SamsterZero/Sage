@@ -6,6 +6,7 @@
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import Switch from '$lib/components/ui/Switch.svelte';
 	import { statusBadgeClass } from '$lib/diff';
+	import { formatRunErrorMessage, toUserErrorMessage } from '$lib/errors';
 	import { appStore } from '$lib/state.svelte';
 	import type {
 		AgentArtifact,
@@ -65,7 +66,7 @@
 				selectedRunId = runs[0].id;
 			}
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load analyses';
+			error = toUserErrorMessage(err, 'Failed to load analyses');
 		}
 	}
 
@@ -77,7 +78,7 @@
 				appStore.client.listRunApprovals(runId)
 			]);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load run details';
+			error = toUserErrorMessage(err, 'Failed to load run details');
 		}
 	}
 
@@ -97,7 +98,7 @@
 			await loadProjectRuns(pid);
 			toast.success('Analysis run queued');
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to start analysis';
+			error = toUserErrorMessage(err, 'Failed to start analysis');
 			toast.error(error);
 		} finally {
 			busy = false;
@@ -217,7 +218,7 @@
 		</div>
 
 		{#if activeRun?.error_message}
-			<div class="error-banner">{activeRun.error_message}</div>
+			<div class="error-banner">{formatRunErrorMessage(activeRun.error_message)}</div>
 		{/if}
 
 		<h3>Execution History</h3>

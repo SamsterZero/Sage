@@ -4,6 +4,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Sheet from '$lib/components/ui/Sheet.svelte';
 	import { statusBadgeClass } from '$lib/diff';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { manualSourceSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Source, SourceChunk, SourceSearchHit, SourceType } from '$lib/types';
@@ -40,7 +41,7 @@
 		try {
 			sources = await appStore.client.listSources(projectId);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load sources';
+			error = toUserErrorMessage(err, 'Failed to load sources');
 		}
 	}
 
@@ -63,7 +64,7 @@
 			await loadSources(pid);
 			toast.success('Problem description ingested');
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Manual ingestion failed';
+			error = toUserErrorMessage(err, 'Manual ingestion failed');
 			toast.error(error);
 		} finally {
 			busy = false;
@@ -87,7 +88,7 @@
 			await loadSources(pid);
 			toast.success('Document ingested and indexed');
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'File upload failed';
+			error = toUserErrorMessage(err, 'File upload failed');
 			toast.error(error);
 		} finally {
 			busy = false;
@@ -102,7 +103,7 @@
 		try {
 			searchHits = await appStore.client.searchSources(pid, searchQuery.trim());
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Search failed';
+			error = toUserErrorMessage(err, 'Search failed');
 			toast.error(error);
 		}
 	}

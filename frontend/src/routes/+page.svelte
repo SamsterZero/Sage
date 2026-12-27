@@ -5,6 +5,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import { statusBadgeClass } from '$lib/diff';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { appStore } from '$lib/state.svelte';
 	import type { AnalysisRun, Source } from '$lib/types';
 
@@ -32,7 +33,7 @@
 				appStore.client.listSources(projectId)
 			]);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load dashboard';
+			error = toUserErrorMessage(err, 'Failed to load dashboard');
 		} finally {
 			loadingSummary = false;
 		}

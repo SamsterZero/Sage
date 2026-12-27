@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ArtifactPanel from '$lib/components/ArtifactPanel.svelte';
+	import { toUserErrorMessage } from '$lib/errors';
 	import { appStore } from '$lib/state.svelte';
 	import type { AgentArtifact, AnalysisRun, Approval, ApprovalStatus } from '$lib/types';
 
@@ -42,7 +43,7 @@
 				selectedRunId = runs[0].id;
 			}
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load runs';
+			error = toUserErrorMessage(err, 'Failed to load runs');
 		}
 	}
 
@@ -53,7 +54,7 @@
 				appStore.client.listRunApprovals(runId)
 			]);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load solution design';
+			error = toUserErrorMessage(err, 'Failed to load solution design');
 		}
 	}
 
