@@ -1,0 +1,51 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { HTMLButtonAttributes } from 'svelte/elements';
+	import { cn } from '$lib/utils';
+
+	type Variant = 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'ghost';
+	type Size = 'sm' | 'md' | 'lg';
+
+	interface Props extends HTMLButtonAttributes {
+		variant?: Variant;
+		size?: Size;
+		children: Snippet;
+	}
+
+	let {
+		variant = 'default',
+		size = 'md',
+		class: className,
+		children,
+		...rest
+	}: Props = $props();
+
+	const variantClasses: Record<Variant, string> = {
+		default: 'bg-sky-600 text-white hover:bg-sky-500 shadow-xs',
+		secondary: 'bg-slate-800 text-slate-100 border border-slate-700 hover:bg-slate-700',
+		outline: 'border border-slate-700 bg-transparent text-slate-200 hover:bg-slate-800',
+		destructive: 'bg-rose-600 text-white hover:bg-rose-500 shadow-xs',
+		success: 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-xs',
+		ghost: 'bg-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white'
+	};
+
+	const sizeClasses: Record<Size, string> = {
+		sm: 'h-8 px-3 text-xs',
+		md: 'h-9 px-4 text-sm',
+		lg: 'h-10 px-5 text-sm'
+	};
+</script>
+
+<button
+	class={cn(
+		'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors',
+		'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70',
+		'disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+		variantClasses[variant],
+		sizeClasses[size],
+		className
+	)}
+	{...rest}
+>
+	{@render children()}
+</button>

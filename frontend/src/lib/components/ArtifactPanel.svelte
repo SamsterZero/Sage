@@ -1,4 +1,16 @@
 <script lang="ts">
+	import {
+		BookOpen,
+		CheckCircle2,
+		FileDiff,
+		Pencil,
+		RotateCcw,
+		Save,
+		XCircle
+	} from '@lucide/svelte';
+	import Badge from '$lib/components/ui/Badge.svelte';
+	import Button from '$lib/components/ui/Button.svelte';
+	import Card from '$lib/components/ui/Card.svelte';
 	import { computeJsonDiff, statusBadgeClass } from '$lib/diff';
 	import type { AgentArtifact, Approval, ApprovalStatus, SourceReference } from '$lib/types';
 
@@ -52,6 +64,11 @@
 			: []
 	);
 
+	function badgeVariant(status: string): 'default' | 'ok' | 'warn' | 'danger' {
+		const cls = statusBadgeClass(status);
+		return cls === 'ok' || cls === 'warn' || cls === 'danger' ? cls : 'default';
+	}
+
 	function startEdit() {
 		if (!activeArtifact) return;
 		editJson = JSON.stringify(activeArtifact.content, null, 2);
@@ -96,13 +113,13 @@
 	}
 </script>
 
-<div class="card stack">
+<Card class="stack">
 	<div class="row" style="justify-content: space-between;">
 		<h2>{title}</h2>
 		{#if activeArtifact}
 			<div class="row">
-				<span class="badge {statusBadgeClass(activeArtifact.status)}">{activeArtifact.status}</span>
-				<span class="badge">v{activeArtifact.version} ({activeArtifact.created_by})</span>
+				<Badge variant={badgeVariant(activeArtifact.status)}>{activeArtifact.status}</Badge>
+				<Badge>v{activeArtifact.version} ({activeArtifact.created_by})</Badge>
 			</div>
 		{/if}
 	</div>
@@ -137,20 +154,26 @@
 			{/if}
 
 			{#if activeArtifact.status !== 'superseded' && !editMode}
-				<button class="secondary" onclick={startEdit}>Edit & Save Revision</button>
+				<Button variant="secondary" size="sm" onclick={startEdit}>
+					<Pencil class="h-3.5 w-3.5" />
+					Edit & Save Revision
+				</Button>
 			{/if}
 		</div>
 
 		{#if compareArtifact}
 			<div class="card" style="background: var(--bg);">
-				<h3>Diff: v{compareArtifact.version} → v{activeArtifact.version}</h3>
+				<h3 class="row">
+					<FileDiff class="h-4 w-4 text-sky-400" />
+					Diff: v{compareArtifact.version} → v{activeArtifact.version}
+				</h3>
 				{#if diffs.length === 0}
 					<p class="muted">No field differences.</p>
 				{:else}
 					<div class="stack">
 						{#each diffs as d (d.key)}
 							<div>
-								<strong>{d.key}</strong> <span class="badge">{d.kind}</span>
+								<strong>{d.key}</strong> <Badge>{d.kind}</Badge>
 								<div class="grid-2" style="margin-top: 0.3rem;">
 									<pre class="code">{d.before || '(absent)'}</pre>
 									<pre class="code">{d.after || '(removed)'}</pre>
@@ -166,10 +189,13 @@
 			<div class="stack">
 				<textarea bind:value={editJson} style="min-height: 260px; font-family: monospace;"></textarea>
 				<div class="row">
-					<button onclick={saveRevision} disabled={busy}>Save New Revision</button>
-					<button class="secondary" onclick={() => (editMode = false)} disabled={busy}>
+					<Button onclick={saveRevision} disabled={busy}>
+						<Save class="h-4 w-4" />
+						Save New Revision
+					</Button>
+					<Button variant="secondary" onclick={() => (editMode = false)} disabled={busy}>
 						Cancel
-					</button>
+					</Button>
 				</div>
 			</div>
 		{:else}
@@ -178,12 +204,15 @@
 
 		{#if sourceRefs.length > 0}
 			<div>
-				<h3>Source References ({sourceRefs.length})</h3>
+				<h3 class="row">
+					<BookOpen class="h-4 w-4 text-sky-400" />
+					Source References ({sourceRefs.length})
+				</h3>
 				<div class="stack">
 					{#each sourceRefs as ref (ref.chunk_id + '-' + ref.source_id)}
 						<div class="card" style="background: var(--bg); padding: 0.65rem;">
 							<div class="row">
-								<span class="badge">{ref.source_name}</span>
+								<Badge>{ref.source_name}</Badge>
 								<span class="muted">chunk #{ref.chunk_id}</span>
 								{#if ref.location}
 									<span class="muted">{ref.location}</span>
@@ -226,22 +255,25 @@
 					</label>
 
 					<div class="row">
-						<button class="ok" onclick={() => submitDecision('approved')} disabled={busy}>
+						<Button variant="success" onclick={() => submitDecision('approved')} disabled={busy}>
+							<CheckCircle2 class="h-4 w-4" />
 							Approve & Continue
-						</button>
-						<button
-							class="secondary"
+						</Button>
+						<Button
+							variant="secondary"
 							onclick={() => submitDecision('revision_requested')}
 							disabled={busy}
 						>
+							<RotateCcw class="h-4 w-4" />
 							Request Revision
-						</button>
-						<button class="danger" onclick={() => submitDecision('rejected')} disabled={busy}>
+						</Button>
+						<Button variant="destructive" onclick={() => submitDecision('rejected')} disabled={busy}>
+							<XCircle class="h-4 w-4" />
 							Reject
-						</button>
+						</Button>
 					</div>
 				</div>
 			</div>
 		{/if}
 	{/if}
-</div>
+</Card>
