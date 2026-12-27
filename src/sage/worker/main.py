@@ -148,7 +148,7 @@ def main() -> None:
     """CLI entrypoint for running sage-worker."""
     cfg = Settings()
     cfg.ensure_directories()
-    configure_logging(cfg.log_level)
+    configure_logging(cfg.resolved_log_level(), env=cfg.env)
     db = DatabaseManager(cfg.resolved_db_path)
     db.migrate()
     db.seed_defaults(cfg)

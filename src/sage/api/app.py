@@ -35,7 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
     if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
         raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
-    configure_logging(cfg.log_level)
+    configure_logging(cfg.resolved_log_level(), env=cfg.env)
     logger = get_logger("api")
 
     @asynccontextmanager

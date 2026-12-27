@@ -41,6 +41,15 @@ class Settings(BaseSettings):
     def is_loopback_host(self) -> bool:
         return self.host.strip().lower() in {"127.0.0.1", "localhost", "::1"}
 
+    def is_production(self) -> bool:
+        return self.env.strip().lower() in {"production", "prod"}
+
+    def resolved_log_level(self) -> str:
+        """Return ERROR in production so only error logs are emitted."""
+        if self.is_production():
+            return "ERROR"
+        return self.log_level
+
     def resolved_allowed_model_hosts(self) -> set[str]:
         hosts = {h.strip().lower() for h in self.allowed_model_hosts.split(",") if h.strip()}
         ollama_host = urlsplit(self.ollama_endpoint).hostname
