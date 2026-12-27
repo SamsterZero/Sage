@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 
 from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
@@ -11,10 +12,29 @@ from sage.domain.entities import (
     IntegrationConfiguration,
     ModelConfiguration,
     Project,
+    Source,
+    SourceChunk,
+    SourceSearchHit,
     Workspace,
 )
-from sage.domain.enums import IntegrationType, ProjectStatus, ProviderType, RuntimeMode
+from sage.domain.enums import (
+    IntegrationType,
+    ProcessingStatus,
+    ProjectStatus,
+    ProviderType,
+    RuntimeMode,
+    SourceType,
+)
 from sage.storage.sqlite.connection import DatabaseManager
+
+_FTS_TOKEN_RE = re.compile(r"\w+", re.UNICODE)
+
+
+def _build_fts_query(raw_query: str) -> str | None:
+    tokens = _FTS_TOKEN_RE.findall(raw_query)
+    if not tokens:
+        return None
+    return " ".join(f'"{tok}"' for tok in tokens)
 
 
 def _translate_integrity_error(exc: sqlite3.IntegrityError, context: str) -> Exception:
@@ -485,4 +505,147 @@ class SQLiteIntegrationConfigRepository:
     def delete(self, config_id: str) -> bool:
         with self._db.session() as conn:
             cur = conn.execute("DELETE FROM integration_configurations WHERE id = ?", (config_id,))
+            return cur.rowcount > 0
+
+
+class SQLiteSourceRepository:
+    def __init__(self, db: DatabaseManager) -> None:
+        self._db = db
+
+    @staticmethod
+    def _row_to_source(row: sqlite3.Row) -> Source:
+        return Source(
+            id=row["id"],
+            project_id=row["project_id"],
+            name=row["name"],
+            source_type=SourceType(row["source_type"]),
+            file_path=row["file_path"],
+            content_hash=row["content_hash"],
+            processing_status=ProcessingStatus(row["processing_status"]),
+            metadata=json.loads(row["metadata_json"]),
+            imported_at=row["imported_at"],
+        )
+
+    @staticmethod
+    def _row_to_chunk(row: sqlite3.Row) -> SourceChunk:
+        return SourceChunk(
+            id=row["id"],
+            source_id=row["source_id"],
+            chunk_index=row["chunk_index"],
+            content=row["content"],
+            location=json.loads(row["location_json"]),
+            token_estimate=row["token_estimate"],
+        )
+
+    def create_with_chunks(
+        self, source: Source, chunks: list[SourceChunk]
+    ) -> tuple[Source, list[SourceChunk]]:
+        saved_chunks: list[SourceChunk] = []
+        try:
+            with self._db.session() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO sources (
+                        id, project_id, name, source_type, file_path,
+                        content_hash, processing_status, metadata_json, imported_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        source.id,
+                        source.project_id,
+                        source.name,
+                        source.source_type.value,
+                        source.file_path,
+                        source.content_hash,
+                        source.processing_status.value,
+                        json.dumps(source.metadata),
+                        source.imported_at,
+                    ),
+                )
+                for chunk in chunks:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO source_chunks (
+                            source_id, chunk_index, content, location_json, token_estimate
+                        )
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (
+                            source.id,
+                            chunk.chunk_index,
+                            chunk.content,
+                            json.dumps(chunk.location),
+                            chunk.token_estimate,
+                        ),
+                    )
+                    saved_chunks.append(
+                        chunk.model_copy(update={"id": cur.lastrowid, "source_id": source.id})
+                    )
+        except sqlite3.IntegrityError as exc:
+            raise _translate_integrity_error(exc, "Source") from exc
+        return source, saved_chunks
+
+    def get(self, source_id: str) -> Source | None:
+        with self._db.session() as conn:
+            row = conn.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+            return self._row_to_source(row) if row else None
+
+    def get_by_hash(self, project_id: str, content_hash: str) -> Source | None:
+        with self._db.session() as conn:
+            row = conn.execute(
+                "SELECT * FROM sources WHERE project_id = ? AND content_hash = ?",
+                (project_id, content_hash),
+            ).fetchone()
+            return self._row_to_source(row) if row else None
+
+    def list_by_project(self, project_id: str) -> list[Source]:
+        with self._db.session() as conn:
+            rows = conn.execute(
+                "SELECT * FROM sources WHERE project_id = ? ORDER BY imported_at DESC",
+                (project_id,),
+            ).fetchall()
+            return [self._row_to_source(r) for r in rows]
+
+    def list_chunks(self, source_id: str) -> list[SourceChunk]:
+        with self._db.session() as conn:
+            rows = conn.execute(
+                "SELECT * FROM source_chunks WHERE source_id = ? ORDER BY chunk_index ASC",
+                (source_id,),
+            ).fetchall()
+            return [self._row_to_chunk(r) for r in rows]
+
+    def search_chunks(self, project_id: str, query: str, limit: int = 20) -> list[SourceSearchHit]:
+        fts_query = _build_fts_query(query)
+        if fts_query is None:
+            return []
+        with self._db.session() as conn:
+            rows = conn.execute(
+                """
+                SELECT sc.id, sc.source_id, sc.chunk_index, sc.content,
+                       sc.location_json, sc.token_estimate,
+                       s.name AS source_name, s.source_type AS source_type,
+                       bm25(source_chunks_fts) AS rank
+                FROM source_chunks_fts
+                JOIN source_chunks sc ON sc.id = source_chunks_fts.rowid
+                JOIN sources s ON s.id = sc.source_id
+                WHERE source_chunks_fts MATCH ? AND s.project_id = ?
+                ORDER BY rank ASC
+                LIMIT ?
+                """,
+                (fts_query, project_id, limit),
+            ).fetchall()
+            return [
+                SourceSearchHit(
+                    chunk=self._row_to_chunk(row),
+                    source_name=row["source_name"],
+                    source_type=SourceType(row["source_type"]),
+                    rank=float(row["rank"]),
+                )
+                for row in rows
+            ]
+
+    def delete(self, source_id: str) -> bool:
+        with self._db.session() as conn:
+            cur = conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
             return cur.rowcount > 0
