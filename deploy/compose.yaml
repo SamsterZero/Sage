@@ -1,15 +1,35 @@
 services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    container_name: sage-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SAGE_DB_USER:-sage}
+      POSTGRES_PASSWORD: ${SAGE_DB_PASSWORD:-sage}
+      POSTGRES_DB: ${SAGE_DB_NAME:-sage}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SAGE_DB_USER:-sage} -d ${SAGE_DB_NAME:-sage}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   sage-api:
     build:
       context: ..
       dockerfile: deploy/Containerfile.api
     container_name: sage-api
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "8000:8000"
     environment:
       SAGE_ENV: ${SAGE_ENV:-production}
       SAGE_LOG_LEVEL: ${SAGE_LOG_LEVEL:-ERROR}
+      SAGE_DATABASE_URL: ${SAGE_DATABASE_URL:-postgresql://${SAGE_DB_USER:-sage}:${SAGE_DB_PASSWORD:-sage}@postgres:5432/${SAGE_DB_NAME:-sage}}
       SAGE_DATA_DIR: /data
       SAGE_HOST: 0.0.0.0
       SAGE_PORT: 8000
@@ -41,11 +61,14 @@ services:
     container_name: sage-worker
     restart: unless-stopped
     depends_on:
+      postgres:
+        condition: service_healthy
       sage-api:
         condition: service_healthy
     environment:
       SAGE_ENV: ${SAGE_ENV:-production}
       SAGE_LOG_LEVEL: ${SAGE_LOG_LEVEL:-ERROR}
+      SAGE_DATABASE_URL: ${SAGE_DATABASE_URL:-postgresql://${SAGE_DB_USER:-sage}:${SAGE_DB_PASSWORD:-sage}@postgres:5432/${SAGE_DB_NAME:-sage}}
       SAGE_DATA_DIR: /data
       SAGE_ALLOWED_MODEL_HOSTS: ${SAGE_ALLOWED_MODEL_HOSTS:-localhost,127.0.0.1,::1,ollama,host.containers.internal,host.docker.internal}
       SAGE_OLLAMA_ENDPOINT: ${SAGE_OLLAMA_ENDPOINT:-http://host.containers.internal:11434}
@@ -83,6 +106,7 @@ services:
       - ollama_data:/root/.ollama
 
 volumes:
+  postgres_data:
   sage_data:
   ollama_data:
 
