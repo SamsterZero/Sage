@@ -45,7 +45,7 @@ flowchart TB
     PRV --> CORE
 ```
 
-- **Repository layout:** `pyproject.toml`, `.env.example`, `docs/architecture.md`, `docs/wiki/`, `deploy/` (`Containerfile.api`, `Containerfile.worker`, `Containerfile.ui`, `compose.yaml`), `src/sage/` (`core`, `domain`, `storage`, `ingestion`, `providers`, `harness`, `agents`, `services`, `api`, `worker`), `tests/`, and `frontend/` (SvelteKit 2 + Svelte 5 + TypeScript + Tailwind CSS v4 + shadcn-svelte + `@lucide/svelte` + Biome 2.x + Bun).
+- **Repository layout:** `pyproject.toml`, `.env.example`, `docs/architecture.md`, `docs/wiki/`, `deploy/` (`Containerfile.api`, `Containerfile.worker`, `Containerfile.ui`, `compose.yaml`), `src/sage/` (`core`, `domain`, `storage`, `ingestion`, `providers`, `harness`, `agents`, `services`, `api`, `worker`), `tests/`, and `frontend/` (SvelteKit 2 + Svelte 5 + TypeScript + Tailwind CSS v4 + shadcn-svelte `Dialog`/`Sheet` + `@lucide/svelte` + `zod` + `svelte-sonner` + Biome 2.x + Bun).
 
 ---
 

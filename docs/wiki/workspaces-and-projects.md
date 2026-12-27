@@ -22,16 +22,16 @@ flowchart TB
 ## Using Workspaces
 
 - **Personal Workspace:** Created automatically on first startup (`slug: personal`). Ideal for internal workflows, personal tools, or quick evaluations.
-- **Additional Workspaces:** Create dedicated workspaces on the **Workspaces** page (for example, `Consulting` or `Client Engagements`).
+- **Additional Workspaces:** Click **New Workspace** on the **Workspaces** page to open the creation dialog (for example, `Consulting` or `Client Engagements`).
 - Deleting a non-personal workspace cascades to its clients, projects, sources, and analysis runs.
 
 ## Managing Clients
 
 - Navigate to **Clients** and select the target workspace in the top bar.
-- Add client names and engagement notes.
+- Click **Add Client** to open the client dialog and enter client names and engagement notes.
 - Client ownership is enforced at the database level: a project in Workspace A cannot be linked to a client from Workspace B.
 
 ## Managing Projects
 
-- Navigate to **Projects** to create a new project, optionally link it to a client in the active workspace, and track its status (`active`, `completed`, `archived`).
+- Navigate to **Projects** and click **New Project** to open the project dialog, optionally link a client in the active workspace, and track status (`active`, `completed`, `archived`).
 - Use the **Project** selector in the sticky top bar to switch the active project across Dashboard, Sources, Analysis, Solution Design, and Implementation Plan.

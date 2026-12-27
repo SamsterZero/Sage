@@ -36,6 +36,7 @@ flowchart LR
 
 ## Searching & Inspecting Chunks
 
-- Use the **Full-Text Search (FTS5)** box on the **Sources** page to query keywords across the active project.
+- The **Evidence & Sources** view prioritizes **Search Evidence (FTS5)** and your **Project Sources** table.
+- Click **Add Problem Description** or **Upload Document / MOM** in the header to open a contextual slide-over drawer without leaving your search results.
 - Results are strictly scoped to the selected project and ranked with BM25.
-- Click **Chunks** on any source row to inspect its extracted segments, location metadata, and token estimates.
+- Click **Chunks** on any source row to inspect its extracted segments, location metadata, and token estimates in a slide-over drawer.

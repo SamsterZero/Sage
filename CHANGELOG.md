@@ -5,7 +5,8 @@ All notable changes to SAGE are documented in this file.
 ## Unreleased
 
 ### Phase 6 — Web Interface (SvelteKit + TypeScript + Bun)
-- Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun, Tailwind CSS v4, shadcn-svelte primitives, `@lucide/svelte` icons, and `ui-ux-pro-max` Teal/slate design tokens covering Dashboard, Workspaces, Clients, Projects, Sources, Analysis, Solution Design, Implementation Plan, Model Settings, and Application Settings.
+- Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun, Tailwind CSS v4, shadcn-svelte primitives (`Button`, `Badge`, `Card`, `Dialog`, `Sheet`), `@lucide/svelte` icons, `zod` schema validation, `svelte-sonner` toasts, and `ui-ux-pro-max` Teal/slate design tokens covering Dashboard, Workspaces, Clients, Projects, Sources, Analysis, Solution Design, Implementation Plan, Model Settings, and Application Settings.
+- Refactored creation, ingestion, and chunk-inspection workflows into contextual dialogs and slide-over drawers so users primarily interact with projects, evidence, agent outputs, and decisions.
 - Added artifact version selector, field-level JSON diff viewer, inline revision editor, source reference viewer, and human approval gate controls.
 - Added Biome 2.x (`lint`, `format`, `format:check`) to `frontend/` and `.github/workflows/ci.yaml`.
 - Added configurable `SAGE_CORS_ORIGINS` middleware and `frontend-checks` CI job.

@@ -20,9 +20,10 @@ stateDiagram-v2
 ## Starting an Analysis Run
 
 1. Open **Analysis** in the sidebar and confirm the active project in the top bar.
-2. Choose a **Model Configuration** (or leave on **Default Model**).
-3. Keep **Auto-advance past approval gates** unchecked for human-in-the-loop review (recommended), or check it for unattended runs.
-4. Click **Queue Analysis Run**. Ensure `sage-worker` is running to claim and execute queued stages.
+2. Click **New Analysis Run** in the header to open the run-launch dialog.
+3. Choose a **Model Configuration** (or leave on **Default Model**).
+4. Keep **Auto-advance past approval gates** unchecked for human-in-the-loop review (recommended), or check it for unattended runs.
+5. Click **Queue Analysis Run**. Ensure `sage-worker` is running to claim and execute queued stages.
 
 ## Reviewing, Editing, and Comparing Artifacts
 
