@@ -6,7 +6,7 @@ SAGE is a local-first, plug-and-play AI problem-solving application that analyze
 
 Core design principles:
 - **Modular monolith** with strict boundaries between domain contracts, persistence, model providers, agent harness, services, API, worker, and UI.
-- **Sequential execution by default** via a separate Python worker polling SQLite, optimized for a 16 GB CPU-only laptop.
+- **Sequential execution by default** via a separate Python worker polling PostgreSQL (`FOR UPDATE SKIP LOCKED`), optimized for a 16 GB CPU-only laptop.
 - **Human-in-the-loop gates** between major stages (`Problem Analyst` → `Approval` → `Solution Architect` → `Approval` → `Implementation Planner` → `Final Review`).
 - **Source traceability** from extracted claims and recommendations back to ingested source chunks.
 
@@ -24,7 +24,7 @@ flowchart TB
     AGT["sage.agents (Analyst, Architect, Planner)"]
     PRV["sage.providers (ModelProvider ABC & Ollama)"]
     WRK["sage.worker (Sequential Background Worker)"]
-    STG["sage.storage (Repositories, FileStore, SQLite + FTS5)"]
+    STG["sage.storage (Repositories, FileStore, PostgreSQL + TSVECTOR)"]
     DOM["sage.domain (Pydantic v2 Contracts & Enums)"]
     CORE["sage.core (Config, Logging, Hashing, SecretResolver)"]
 
@@ -51,7 +51,7 @@ flowchart TB
 
 ## 3. Normalized Database Design
 
-The authoritative schema is defined in [001_initial.sql](../src/sage/storage/sqlite/migrations/001_initial.sql).
+The authoritative schema is defined in [001_initial.sql](../src/sage/storage/postgres/migrations/001_initial.sql) using compact PostgreSQL native column types (`UUID`, `BYTEA`, `BOOLEAN`, `TIMESTAMPTZ`, `ENUM`, `SMALLINT`, `JSONB`, and `TSVECTOR`).
 
 ### 3.1 Entity Relationships
 
@@ -80,11 +80,10 @@ erDiagram
 - `projects.client_id` is nullable for personal projects.
 - `clients` defines a unique key on `(workspace_id, id)` and `projects` enforces a composite foreign key `(workspace_id, client_id)` referencing `clients(workspace_id, id)` with `ON DELETE CASCADE`, preventing cross-workspace client assignment at the database level.
 
-### 3.3 External-Content FTS5
-- `source_chunks.id` is an `INTEGER PRIMARY KEY AUTOINCREMENT`.
-- `source_chunks_fts` is an external-content FTS5 virtual table backed by `source_chunks` (`content_rowid='id'`), indexing only the `content` column.
-- `AFTER INSERT`, `AFTER DELETE`, and `AFTER UPDATE OF content` triggers keep the index synchronized.
-- Full-text queries join `source_chunks_fts` → `source_chunks` → `sources` to filter by `sources.project_id`.
+### 3.3 Full-Text Search (`TSVECTOR` + `GIN`)
+- `source_chunks.id` is a `BIGSERIAL` primary key with `SMALLINT` `chunk_index`.
+- `source_chunks.content_tsv` is a `TSVECTOR GENERATED ALWAYS AS (to_tsvector('english', content)) STORED` column indexed with `GIN` (`idx_source_chunks_tsv`), avoiding duplicate text tables or triggers.
+- Full-text queries filter `sources.project_id` and rank matches via `ts_rank_cd` with `websearch_to_tsquery`.
 
 ### 3.4 Intentional Denormalizations & Snapshots
 
@@ -121,14 +120,14 @@ stateDiagram-v2
     superseded --> [*]
 ```
 
-- **Multiple attempts, single active gate:** An artifact may have multiple historical approval rows, but **at most one `pending` approval per artifact** is permitted at any time, enforced by the partial unique index `idx_approvals_one_pending_per_artifact` in [001_initial.sql](../src/sage/storage/sqlite/migrations/001_initial.sql).
+- **Multiple attempts, single active gate:** An artifact may have multiple historical approval rows, but **at most one `pending` approval per artifact** is permitted at any time, enforced by the partial unique index `idx_approvals_one_pending_per_artifact` in [001_initial.sql](../src/sage/storage/postgres/migrations/001_initial.sql).
 - **Revision impact:** Creating a new artifact revision transitions any `pending` approval on the superseded artifact to `superseded` and creates a fresh `pending` approval for the new revision. Completed approvals (`approved`, `rejected`, `revision_requested`) remain immutable audit records.
 
 ---
 
 ## 5. Integration Secret Management
 
-- **Never store secrets in SQLite:** `integration_configurations.config_json` must never contain API keys, passwords, bearer tokens, or credentials.
+- **Never store secrets in PostgreSQL:** `integration_configurations.config_json` must never contain API keys, passwords, bearer tokens, or credentials.
 - **Secret references only:** `integration_configurations.secret_ref` stores an opaque reference key (e.g., `sage/integrations/<id>/api_key` or `MOM_WEBHOOK_TOKEN`).
 - **Resolution order (implemented in `sage.core.security.SecretResolver` in Phase 1):**
   1. **Container secrets:** `/run/secrets/<secret_ref>` (Podman/Compose `secrets:` mount).

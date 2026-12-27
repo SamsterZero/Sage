@@ -13,12 +13,19 @@ flowchart LR
     S1 --> S2 --> S3 --> S4 --> S5
 ```
 
-## Running Locally
+## Running with Podman Compose (Recommended)
 
-1. **Inference Provider:** Ensure a local runtime (Ollama, llama.cpp, LM Studio, or vLLM) is running or configure a cloud API (OpenAI, Anthropic, Google Gemini) or OpenAI-compatible endpoint in **Settings → AI Providers** (`/settings`).
-2. **Backend API (`sage-api`):** Start FastAPI via `uv run uvicorn sage.api.app:create_app --factory --host 127.0.0.1 --port 8000`.
-3. **Background Worker (`sage-worker`):** Start the sequential worker via `uv run python -m sage.worker.main`.
-4. **Web Interface (`sage-ui`):** In `frontend/`, run `bun install` and `bun run dev` (proxies `/api` to `http://127.0.0.1:8000`).
+1. Copy `.env.example` to `.env` and set `SAGE_API_KEY` (or `SAGE_ALLOW_UNAUTHENTICATED_REMOTE=true` for trusted local-only networks).
+2. Run `podman compose -f deploy/compose.yaml up --build` (add `--profile local-ollama` if you want Compose to run Ollama as well).
+3. Open `http://localhost:8080` for the web UI (`sage-ui`), which proxies `/api/` to `sage-api` (`http://localhost:8000`) backed by `postgres:17-alpine` and `sage-worker`.
+
+## Running Locally (Development)
+
+1. **PostgreSQL Database:** Start a local PostgreSQL 17 instance matching `SAGE_DATABASE_URL` (defaults to `postgresql://sage:sage@127.0.0.1:5432/sage`), for example via `podman run -d --name sage-postgres -e POSTGRES_USER=sage -e POSTGRES_PASSWORD=sage -e POSTGRES_DB=sage -p 127.0.0.1:5432:5432 docker.io/library/postgres:17-alpine`.
+2. **Inference Provider:** Ensure a local runtime (Ollama, llama.cpp, LM Studio, or vLLM) is running or configure a cloud API (OpenAI, Anthropic, Google Gemini) or OpenAI-compatible endpoint in **Settings → AI Providers** (`/settings`).
+3. **Backend API (`sage-api`):** Start FastAPI via `uv run uvicorn sage.api.app:create_app --factory --host 127.0.0.1 --port 8000`.
+4. **Background Worker (`sage-worker`):** Start the sequential worker via `uv run python -m sage.worker.main`.
+5. **Web Interface (`sage-ui`):** In `frontend/`, run `bun install` and `bun run dev` (proxies `/api` to `http://127.0.0.1:8000`).
 
 ## Using the Application
 
