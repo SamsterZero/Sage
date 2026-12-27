@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to SAGE are documented in this file.
+
+## Unreleased
+
+### Phase 6 — Web Interface (SvelteKit + TypeScript + Bun)
+- Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun covering Dashboard, Workspaces, Clients, Projects, Sources, Analysis, Solution Design, Implementation Plan, Model Settings, and Application Settings.
+- Added artifact version selector, field-level JSON diff viewer, inline revision editor, source reference viewer, and human approval gate controls.
+- Added configurable `SAGE_CORS_ORIGINS` middleware and `frontend-checks` CI job.
+- Added `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, GitHub templates, Dependabot, and `docs/wiki/` guides.
+
+### Phase 5 — Three Agents
+- Implemented `ProblemAnalystAgent`, `SolutionArchitectAgent`, and `ImplementationPlannerAgent` with strict anti-hallucination grounding and source chunk traceability.
+- Wired `default_agents()` into `SageWorker`.
+
+### Phase 4 — Agent Harness & Worker
+- Implemented normalized workflow repositories (`analysis_runs`, `agent_executions`, `agent_execution_inputs`, `agent_artifacts`, `approvals`, `decisions`).
+- Implemented `HarnessRunner` (JSON extraction, Pydantic validation, retry-with-repair, approval gating), `ContextBuilder`, `SageWorker`, and `/api/v1` analysis/artifact/approval endpoints.
+
+### Phase 3 — Model Provider
+- Implemented `ModelProvider` protocol, `OllamaProvider` (external and managed runtimes, runtime health checks, model pull), `/api/v1/models` endpoints, SSRF host allowlist, non-loopback auth guard, and strict Pyright checks.
+
+### Phase 2 — Source Ingestion
+- Implemented parsers for manual text, Markdown, MOM Markdown, MOM JSON, PDF, and DOCX with bounded chunking and external-content SQLite FTS5 search.
+
+### Phase 1 — Application Foundation
+- Initialized Python project with `uv`, Pydantic settings, structured JSON logging with secret redaction, `SecretResolver`, `FileStore`, SQLite migration runner, and `/api/v1` workspace/client/project endpoints.
+
+### Phase 0 — Architecture & Normalized Schema
+- Designed normalized SQLite schema (`001_initial.sql`), approval lifecycle, secret management, and Podman-first containerization architecture.
