@@ -4,6 +4,11 @@ All notable changes to SAGE are documented in this file.
 
 ## Unreleased
 
+### Phase 7 — API and Integrations
+- Added `ExportService` and `GET /api/v1/artifacts/{id}/export` + `GET /api/v1/projects/{id}/export` supporting `json` and `markdown` formats.
+- Added `IntegrationService` and `/api/v1/workspaces/{id}/integrations`, `/api/v1/integrations/{id}`, and `POST /api/v1/integrations/mom/ingest` for MOM JSON/Markdown automation with secret-ref redaction and deduplication.
+- Added integration tests for integration CRUD, secret redaction, MOM automation, and JSON/Markdown exports, and updated `docs/wiki/api-and-integrations.md`.
+
 ### Multi-Provider AI Inference Architecture
 - Added database migration `002_multi_provider.sql` expanding `model_configurations` (`provider_type`, `secret_ref`, `capabilities_json`, `provider_config_json`) and adding `agent_model_assignments`.
 - Implemented provider adapters (`OllamaProvider`, `OpenAICompatibleProvider` for OpenAI / llama.cpp / LM Studio / vLLM / generic endpoints, `AnthropicProvider`, and `GeminiProvider`) with explicit `ProviderCapabilities` and `ProviderError` retryability classification.

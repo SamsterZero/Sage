@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from sage.api.deps import get_analysis_service, verify_api_key
+from sage.api.deps import get_analysis_service, get_export_service, verify_api_key
 from sage.domain.entities import AgentArtifact, Approval
 from sage.domain.enums import ApprovalStatus
 from sage.services.analysis_service import AnalysisService
+from sage.services.export_service import ExportFormat, ExportService
 
 router = APIRouter(
     tags=["artifacts", "approvals"],
@@ -34,6 +36,19 @@ def get_artifact(
     svc: Annotated[AnalysisService, Depends(get_analysis_service)],
 ) -> AgentArtifact:
     return svc.get_artifact(artifact_id)
+
+
+@router.get("/artifacts/{artifact_id}/export")
+def export_artifact(
+    artifact_id: str,
+    svc: Annotated[ExportService, Depends(get_export_service)],
+    format: Annotated[ExportFormat, Query()] = "json",
+) -> Response:
+    if format == "markdown":
+        md = svc.export_artifact_markdown(artifact_id)
+        return PlainTextResponse(content=md, media_type="text/markdown; charset=utf-8")
+    payload = svc.export_artifact_json(artifact_id)
+    return JSONResponse(content=payload)
 
 
 @router.post("/artifacts/{artifact_id}/revise", response_model=AgentArtifact)

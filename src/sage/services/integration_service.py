@@ -1,0 +1,285 @@
+"""Service for integration configurations and external MOM transcript automation."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
+from sage.core.security import SecretResolver, new_id, sha256_bytes, utc_now_iso
+from sage.domain.entities import (
+    AnalysisRun,
+    IntegrationConfiguration,
+    Project,
+    Source,
+    Workspace,
+)
+from sage.domain.enums import IntegrationType
+from sage.services.analysis_service import AnalysisService
+from sage.services.source_service import SourceService
+from sage.storage.repositories import (
+    IntegrationConfigRepository,
+    ProjectRepository,
+    WorkspaceRepository,
+)
+
+
+@dataclass(frozen=True)
+class MomIngestResult:
+    workspace: Workspace
+    project: Project
+    source: Source
+    deduplicated: bool
+    run: AnalysisRun | None = None
+
+
+class IntegrationService:
+    def __init__(
+        self,
+        repo: IntegrationConfigRepository,
+        workspaces: WorkspaceRepository,
+        projects: ProjectRepository,
+        sources: SourceService,
+        analyses: AnalysisService,
+        secret_resolver: SecretResolver | None = None,
+    ) -> None:
+        self._repo = repo
+        self._workspaces = workspaces
+        self._projects = projects
+        self._sources = sources
+        self._analyses = analyses
+        self._secrets = secret_resolver or SecretResolver()
+
+    def list_by_workspace(self, workspace_id: str) -> list[IntegrationConfiguration]:
+        if self._workspaces.get(workspace_id) is None:
+            raise NotFoundError(f"Workspace not found: {workspace_id}")
+        return self._repo.list_by_workspace(workspace_id)
+
+    def get(self, integration_id: str) -> IntegrationConfiguration:
+        cfg = self._repo.get(integration_id)
+        if cfg is None:
+            raise NotFoundError(f"IntegrationConfiguration not found: {integration_id}")
+        return cfg
+
+    def create(
+        self,
+        workspace_id: str,
+        name: str,
+        integration_type: IntegrationType,
+        config: dict[str, Any] | None = None,
+        secret_ref: str | None = None,
+        secret_value: str | None = None,
+        is_enabled: bool = True,
+    ) -> IntegrationConfiguration:
+        if self._workspaces.get(workspace_id) is None:
+            raise NotFoundError(f"Workspace not found: {workspace_id}")
+        cleaned_name = name.strip()
+        if not cleaned_name:
+            raise ValidationError("Integration name cannot be empty")
+
+        integration_id = new_id()
+        owned_ref = f"sage_integration_{integration_id}"
+        resolved_ref = secret_ref.strip() if secret_ref and secret_ref.strip() else None
+        if secret_value is not None and secret_value.strip():
+            if resolved_ref is not None and resolved_ref != owned_ref:
+                raise ValidationError(
+                    "Provide either secret_value or an external secret_ref, not both"
+                )
+            resolved_ref = owned_ref
+            self._secrets.set_local_secret(resolved_ref, secret_value.strip())
+
+        ts = utc_now_iso()
+        return self._repo.create(
+            IntegrationConfiguration(
+                id=integration_id,
+                workspace_id=workspace_id,
+                name=cleaned_name,
+                integration_type=integration_type,
+                config=config or {},
+                secret_ref=resolved_ref,
+                is_enabled=is_enabled,
+                created_at=ts,
+                updated_at=ts,
+            )
+        )
+
+    def update(
+        self,
+        integration_id: str,
+        name: str | None = None,
+        config: dict[str, Any] | None = None,
+        secret_ref: str | None = None,
+        secret_value: str | None = None,
+        clear_secret: bool = False,
+        is_enabled: bool | None = None,
+    ) -> IntegrationConfiguration:
+        existing = self.get(integration_id)
+        new_name = existing.name
+        if name is not None:
+            cleaned = name.strip()
+            if not cleaned:
+                raise ValidationError("Integration name cannot be empty")
+            new_name = cleaned
+
+        owned_ref = f"sage_integration_{integration_id}"
+        new_secret_ref = existing.secret_ref
+        if clear_secret:
+            if existing.secret_ref == owned_ref:
+                self._secrets.delete_local_secret(owned_ref)
+            new_secret_ref = None
+        elif secret_value is not None and secret_value.strip():
+            cleaned_ref = secret_ref.strip() if secret_ref and secret_ref.strip() else None
+            if cleaned_ref is not None and cleaned_ref != owned_ref:
+                raise ValidationError(
+                    "Provide either secret_value or an external secret_ref, not both"
+                )
+            self._secrets.set_local_secret(owned_ref, secret_value.strip())
+            new_secret_ref = owned_ref
+        elif secret_ref is not None:
+            if existing.secret_ref == owned_ref and secret_ref.strip() != owned_ref:
+                self._secrets.delete_local_secret(owned_ref)
+            new_secret_ref = secret_ref.strip() or None
+
+        updated = existing.model_copy(
+            update={
+                "name": new_name,
+                "config": existing.config if config is None else config,
+                "secret_ref": new_secret_ref,
+                "is_enabled": existing.is_enabled if is_enabled is None else is_enabled,
+                "updated_at": utc_now_iso(),
+            }
+        )
+        return self._repo.update(updated)
+
+    def delete(self, integration_id: str) -> None:
+        existing = self.get(integration_id)
+        owned_ref = f"sage_integration_{integration_id}"
+        if existing.secret_ref == owned_ref:
+            self._secrets.delete_local_secret(owned_ref)
+        if not self._repo.delete(integration_id):
+            raise NotFoundError(f"IntegrationConfiguration not found: {integration_id}")
+
+    def _resolve_workspace(self, workspace_id: str | None) -> Workspace:
+        if workspace_id:
+            ws = self._workspaces.get(workspace_id)
+            if ws is None:
+                raise NotFoundError(f"Workspace not found: {workspace_id}")
+            return ws
+        all_ws = self._workspaces.list_all()
+        personal = next((w for w in all_ws if w.is_personal), None)
+        if personal is not None:
+            return personal
+        if all_ws:
+            return all_ws[0]
+        ts = utc_now_iso()
+        return self._workspaces.create(
+            Workspace(
+                id=new_id(),
+                name="Personal",
+                slug="personal",
+                is_personal=True,
+                created_at=ts,
+                updated_at=ts,
+            )
+        )
+
+    def ingest_mom_transcript(
+        self,
+        *,
+        transcript_json: dict[str, Any] | None = None,
+        transcript_markdown: str | None = None,
+        filename: str | None = None,
+        project_id: str | None = None,
+        workspace_id: str | None = None,
+        project_title: str | None = None,
+        client_id: str | None = None,
+        model_config_id: str | None = None,
+        start_analysis: bool = False,
+        auto_advance: bool = False,
+    ) -> MomIngestResult:
+        if transcript_json is None and not (transcript_markdown and transcript_markdown.strip()):
+            raise ValidationError("Provide either transcript_json or transcript_markdown")
+        if transcript_json is not None and transcript_markdown and transcript_markdown.strip():
+            raise ValidationError("Provide only one of transcript_json or transcript_markdown")
+
+        if project_id:
+            project = self._projects.get(project_id)
+            if project is None:
+                raise NotFoundError(f"Project not found: {project_id}")
+            workspace = self._workspaces.get(project.workspace_id)
+            if workspace is None:
+                raise NotFoundError(f"Workspace not found: {project.workspace_id}")
+        else:
+            workspace = self._resolve_workspace(workspace_id)
+            derived_title = (project_title or "").strip()
+            if not derived_title and transcript_json is not None:
+                raw_title = transcript_json.get("title") or transcript_json.get("meeting_title")
+                if raw_title:
+                    derived_title = str(raw_title).strip()[:160]
+            if not derived_title and transcript_markdown:
+                first_line = transcript_markdown.strip().splitlines()[0].lstrip("# ").strip()
+                derived_title = first_line[:160]
+            if not derived_title:
+                derived_title = "MOM Transcript Analysis"
+
+            ts = utc_now_iso()
+            project = self._projects.create(
+                Project(
+                    id=new_id(),
+                    workspace_id=workspace.id,
+                    client_id=client_id or None,
+                    name=derived_title,
+                    created_at=ts,
+                    updated_at=ts,
+                )
+            )
+
+        if transcript_json is not None:
+            raw_bytes = json.dumps(transcript_json, ensure_ascii=False, indent=2).encode("utf-8")
+            resolved_filename = (filename or "mom_transcript.json").strip() or "mom_transcript.json"
+            if not resolved_filename.lower().endswith(".json"):
+                resolved_filename = f"{resolved_filename}.json"
+        else:
+            raw_bytes = (transcript_markdown or "").encode("utf-8")
+            resolved_filename = (filename or "mom_transcript.md").strip() or "mom_transcript.md"
+            if not resolved_filename.lower().endswith((".md", ".markdown")):
+                resolved_filename = f"{resolved_filename}.md"
+
+        deduplicated = False
+        try:
+            source, _ = self._sources.ingest_file(
+                project_id=project.id,
+                filename=resolved_filename,
+                raw=raw_bytes,
+            )
+        except ConflictError:
+            deduplicated = True
+            content_hash = sha256_bytes(raw_bytes)
+            matched = next(
+                (
+                    s
+                    for s in self._sources.list_by_project(project.id)
+                    if s.content_hash == content_hash
+                ),
+                None,
+            )
+            if matched is None:
+                raise
+            source = matched
+
+        run: AnalysisRun | None = None
+        if start_analysis:
+            run = self._analyses.start_run(
+                project_id=project.id,
+                model_config_id=model_config_id or None,
+                auto_advance=auto_advance,
+            )
+
+        return MomIngestResult(
+            workspace=workspace,
+            project=project,
+            source=source,
+            deduplicated=deduplicated,
+            run=run,
+        )
