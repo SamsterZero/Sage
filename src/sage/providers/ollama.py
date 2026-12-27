@@ -30,18 +30,28 @@ class OllamaProvider:
             transport=self._transport,
         )
 
+    @staticmethod
+    def _parse_json_dict(resp: httpx.Response, context: str) -> dict[str, Any]:
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise StorageError(f"{context}: invalid JSON response from Ollama: {exc}") from exc
+        if not isinstance(data, dict):
+            raise StorageError(f"{context}: expected JSON object from Ollama")
+        return data
+
     def list_models(self) -> list[str]:
         try:
             with self._client(timeout=5.0) as client:
                 resp = client.get("/api/tags")
                 resp.raise_for_status()
-                data = resp.json()
         except httpx.HTTPError as exc:
             raise StorageError(f"Failed to query Ollama at {self._endpoint}: {exc}") from exc
 
+        data = self._parse_json_dict(resp, "Failed to query Ollama")
         models = data.get("models", [])
         if not isinstance(models, list):
-            return []
+            raise StorageError("Failed to query Ollama: 'models' must be a list")
         names: list[str] = []
         for item in models:
             if isinstance(item, dict) and item.get("name"):
@@ -108,7 +118,7 @@ class OllamaProvider:
             messages.append({"role": msg.role, "content": msg.content})
 
         options: dict[str, Any] = dict(self._config.generation_params)
-        options.setdefault("num_ctx", self._config.context_window)
+        options["num_ctx"] = self._config.context_window
         if request.temperature is not None:
             options["temperature"] = request.temperature
         if request.max_tokens is not None:
@@ -129,13 +139,20 @@ class OllamaProvider:
             with self._client(timeout=request.timeout_seconds) as client:
                 resp = client.post("/api/chat", json=payload)
                 resp.raise_for_status()
-                data = resp.json()
         except httpx.HTTPError as exc:
             raise StorageError(
                 f"Ollama generation failed for '{self._config.model_identifier}': {exc}"
             ) from exc
 
-        message = data.get("message") or {}
+        data = self._parse_json_dict(
+            resp, f"Ollama generation failed for '{self._config.model_identifier}'"
+        )
+        message = data.get("message")
+        if not isinstance(message, dict):
+            raise StorageError(
+                f"Ollama generation failed for '{self._config.model_identifier}': "
+                "malformed 'message' object"
+            )
         content = str(message.get("content", ""))
         total_duration_ns = data.get("total_duration")
         duration_ms = (

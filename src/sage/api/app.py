@@ -19,6 +19,8 @@ from sage.storage.sqlite.connection import DatabaseManager
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
+    if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
+        raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
     configure_logging(cfg.log_level)
     logger = get_logger("api")
 

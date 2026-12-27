@@ -84,5 +84,11 @@ def get_source_service(
     )
 
 
-def get_model_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ModelService:
-    return ModelService(SQLiteModelConfigRepository(db))
+def get_model_service(
+    db: Annotated[DatabaseManager, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ModelService:
+    return ModelService(
+        SQLiteModelConfigRepository(db),
+        allowed_hosts=settings.resolved_allowed_model_hosts(),
+    )

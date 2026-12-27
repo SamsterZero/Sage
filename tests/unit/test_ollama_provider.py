@@ -74,6 +74,23 @@ def test_ollama_health_check_states() -> None:
     assert down_health.healthy is False
     assert "Failed to query Ollama" in down_health.detail
 
+    # Malformed JSON / non-dict in /api/tags recovers as unhealthy
+    def bad_json_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"{not-json", request=request)
+
+    bad_json_provider = OllamaProvider(
+        _make_config(), transport=httpx.MockTransport(bad_json_handler)
+    )
+    assert bad_json_provider.health_check().healthy is False
+
+    def wrong_shape_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"models": "not-a-list"}, request=request)
+
+    wrong_shape_provider = OllamaProvider(
+        _make_config(), transport=httpx.MockTransport(wrong_shape_handler)
+    )
+    assert wrong_shape_provider.health_check().healthy is False
+
 
 def test_ollama_generate_and_pull() -> None:
     captured_payloads: list[dict[str, object]] = []
@@ -138,3 +155,28 @@ def test_ollama_generate_http_error_and_registry() -> None:
 
     with pytest.raises(ValidationError):
         create_provider(_make_config(provider_type=ProviderType.OPENAI_COMPATIBLE))
+
+
+def test_ollama_context_window_overrides_stale_num_ctx_and_rejects_malformed_chat() -> None:
+    captured: list[dict[str, object]] = []
+    cfg = _make_config().model_copy(
+        update={
+            "context_window": 16384,
+            "generation_params": {"temperature": 0.3, "num_ctx": 2048},
+        }
+    )
+
+    def ok_handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"message": {"content": "hi"}})
+
+    provider = OllamaProvider(cfg, transport=httpx.MockTransport(ok_handler))
+    provider.generate(LLMRequest(messages=[LLMMessage(role="user", content="hello")]))
+    assert captured[0]["options"] == {"temperature": 0.3, "num_ctx": 16384}
+
+    def bad_chat_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"message": "not-a-dict"})
+
+    bad_provider = OllamaProvider(cfg, transport=httpx.MockTransport(bad_chat_handler))
+    with pytest.raises(StorageError):
+        bad_provider.generate(LLMRequest(messages=[LLMMessage(role="user", content="hello")]))

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
 from sage.domain.entities import (
     Client,
@@ -49,6 +49,7 @@ class ModelConfigRepository(Protocol):
     def get_default(self) -> ModelConfiguration | None: ...
     def list_all(self) -> list[ModelConfiguration]: ...
     def update(self, config: ModelConfiguration) -> ModelConfiguration: ...
+    def patch(self, config_id: str, updates: dict[str, Any]) -> ModelConfiguration: ...
     def delete(self, config_id: str) -> bool: ...
 
 
