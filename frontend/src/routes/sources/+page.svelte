@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { FileText, Plus, Search, Upload, X } from '@lucide/svelte';
+	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { statusBadgeClass } from '$lib/diff';
+	import { manualSourceSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Source, SourceChunk, SourceSearchHit, SourceType } from '$lib/types';
 
@@ -41,19 +43,24 @@
 	async function submitManual(e: SubmitEvent) {
 		e.preventDefault();
 		const pid = appStore.activeProject?.id;
-		if (!pid || !manualContent.trim()) return;
+		if (!pid) return;
+		const parsed = manualSourceSchema.safeParse({ name: manualName, content: manualContent });
+		if (!parsed.success) {
+			error = parsed.error.issues[0]?.message ?? 'Invalid source input';
+			toast.error(error);
+			return;
+		}
 		busy = true;
 		error = null;
 		try {
-			await appStore.client.ingestManualSource(pid, {
-				name: manualName.trim() || 'Problem Description',
-				content: manualContent
-			});
+			await appStore.client.ingestManualSource(pid, parsed.data);
 			manualContent = '';
 			activeComposer = 'none';
 			await loadSources(pid);
+			toast.success('Problem description ingested');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Manual ingestion failed';
+			toast.error(error);
 		} finally {
 			busy = false;
 		}
@@ -74,8 +81,10 @@
 			uploadFile = null;
 			activeComposer = 'none';
 			await loadSources(pid);
+			toast.success('Document ingested and indexed');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'File upload failed';
+			toast.error(error);
 		} finally {
 			busy = false;
 		}

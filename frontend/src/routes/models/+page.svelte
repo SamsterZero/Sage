@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { Cpu, Plus, X } from '@lucide/svelte';
 	import { onMount } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
+	import { modelCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { ModelConfiguration, ModelHealth, RuntimeMode } from '$lib/types';
 
@@ -32,22 +34,30 @@
 
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
+		const parsed = modelCreateSchema.safeParse({
+			name,
+			runtime_mode: runtimeMode,
+			endpoint,
+			model_identifier: modelIdentifier,
+			context_window: contextWindow,
+			is_default: isDefault
+		});
+		if (!parsed.success) {
+			error = parsed.error.issues[0]?.message ?? 'Invalid model configuration';
+			toast.error(error);
+			return;
+		}
 		busy = true;
 		error = null;
 		try {
-			await appStore.client.createModel({
-				name: name.trim(),
-				runtime_mode: runtimeMode,
-				endpoint: endpoint.trim(),
-				model_identifier: modelIdentifier.trim(),
-				context_window: Number(contextWindow),
-				is_default: isDefault
-			});
+			await appStore.client.createModel(parsed.data);
 			name = '';
 			showCreate = false;
 			await load();
+			toast.success('Model configuration saved');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to create model configuration';
+			toast.error(error);
 		} finally {
 			busy = false;
 		}
@@ -58,8 +68,14 @@
 		try {
 			const h = await appStore.client.checkModelHealth(id);
 			healthMap = { ...healthMap, [id]: h };
+			if (h.healthy) {
+				toast.success(h.detail);
+			} else {
+				toast.error(h.detail);
+			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Health check failed';
+			toast.error(error);
 		}
 	}
 

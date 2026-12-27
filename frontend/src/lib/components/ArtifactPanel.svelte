@@ -8,6 +8,7 @@
 		Save,
 		XCircle
 	} from '@lucide/svelte';
+	import { toast } from 'svelte-sonner';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
@@ -91,8 +92,10 @@
 			await onRevise(activeArtifact.id, parsed);
 			editMode = false;
 			selectedId = '';
+			toast.success('Saved new artifact revision');
 		} catch (err) {
 			localError = err instanceof Error ? err.message : 'Failed to save revision';
+			toast.error(localError);
 		} finally {
 			busy = false;
 		}
@@ -105,8 +108,10 @@
 		try {
 			await onDecide(pendingApproval.id, decision, reviewerNotes, answers);
 			reviewerNotes = '';
+			toast.success(`Decision recorded: ${decision}`);
 		} catch (err) {
 			localError = err instanceof Error ? err.message : 'Failed to submit approval';
+			toast.error(localError);
 		} finally {
 			busy = false;
 		}

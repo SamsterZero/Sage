@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Layers, Plus, X } from '@lucide/svelte';
+	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
+	import { workspaceCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 
 	let name = $state('');
@@ -11,21 +13,28 @@
 
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
-		if (!name.trim()) return;
+		const parsed = workspaceCreateSchema.safeParse({ name, slug });
+		if (!parsed.success) {
+			error = parsed.error.issues[0]?.message ?? 'Invalid workspace input';
+			toast.error(error);
+			return;
+		}
 		busy = true;
 		error = null;
 		try {
 			const ws = await appStore.client.createWorkspace({
-				name: name.trim(),
-				slug: slug.trim() || undefined
+				name: parsed.data.name,
+				slug: parsed.data.slug || undefined
 			});
 			name = '';
 			slug = '';
 			showCreate = false;
 			appStore.selectWorkspace(ws.id);
 			await appStore.refreshContext();
+			toast.success(`Workspace "${ws.name}" created`);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to create workspace';
+			toast.error(error);
 		} finally {
 			busy = false;
 		}

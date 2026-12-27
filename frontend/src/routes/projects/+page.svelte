@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { FolderKanban, Plus, X } from '@lucide/svelte';
+	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
+	import { projectCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Client, ProjectStatus } from '$lib/types';
 
@@ -27,22 +29,34 @@
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
 		const wsId = appStore.activeWorkspace?.id;
-		if (!wsId || !name.trim()) return;
+		if (!wsId) return;
+		const parsed = projectCreateSchema.safeParse({
+			name,
+			description,
+			client_id: clientId || null
+		});
+		if (!parsed.success) {
+			error = parsed.error.issues[0]?.message ?? 'Invalid project input';
+			toast.error(error);
+			return;
+		}
 		busy = true;
 		error = null;
 		try {
 			const proj = await appStore.client.createProject(wsId, {
-				name: name.trim(),
-				description: description.trim() || undefined,
-				client_id: clientId || null
+				name: parsed.data.name,
+				description: parsed.data.description || undefined,
+				client_id: parsed.data.client_id ?? null
 			});
 			name = '';
 			description = '';
 			showCreate = false;
 			appStore.selectProject(proj.id);
 			await appStore.refreshContext();
+			toast.success(`Project "${proj.name}" created`);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to create project';
+			toast.error(error);
 		} finally {
 			busy = false;
 		}

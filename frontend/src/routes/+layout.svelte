@@ -16,6 +16,7 @@
 		Users
 	} from '@lucide/svelte';
 	import { onMount } from 'svelte';
+	import { Toaster } from 'svelte-sonner';
 	import { page } from '$app/state';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { appStore } from '$lib/state.svelte';
@@ -106,3 +107,5 @@
 		</main>
 	</div>
 </div>
+
+<Toaster theme="dark" richColors position="bottom-right" />

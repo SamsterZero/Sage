@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ApiError, createSageClient } from '../src/lib/api';
 import { computeJsonDiff, statusBadgeClass } from '../src/lib/diff';
+import { manualSourceSchema, modelCreateSchema, workspaceCreateSchema } from '../src/lib/schemas';
 
 describe('diff helpers', () => {
 	test('computeJsonDiff detects added, removed, and changed fields', () => {
@@ -41,5 +42,25 @@ describe('createSageClient', () => {
 		} finally {
 			globalThis.fetch = originalFetch;
 		}
+	});
+});
+
+describe('zod schemas', () => {
+	test('validates workspace, manual source, and model configs', () => {
+		expect(workspaceCreateSchema.safeParse({ name: '  ', slug: '' }).success).toBe(false);
+		expect(workspaceCreateSchema.safeParse({ name: 'Ops', slug: 'ops-team' }).success).toBe(true);
+		expect(manualSourceSchema.safeParse({ name: 'Intake', content: 'Slow billing' }).success).toBe(
+			true
+		);
+		expect(
+			modelCreateSchema.safeParse({
+				name: 'Local',
+				runtime_mode: 'external',
+				endpoint: 'ftp://localhost:11434',
+				model_identifier: 'qwen3:4b',
+				context_window: 8192,
+				is_default: true
+			}).success
+		).toBe(false);
 	});
 });

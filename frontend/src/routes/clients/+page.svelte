@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Plus, Users, X } from '@lucide/svelte';
+	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
+	import { clientCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Client } from '$lib/types';
 
@@ -32,20 +34,28 @@
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
 		const wsId = appStore.activeWorkspace?.id;
-		if (!wsId || !name.trim()) return;
+		if (!wsId) return;
+		const parsed = clientCreateSchema.safeParse({ name, notes });
+		if (!parsed.success) {
+			error = parsed.error.issues[0]?.message ?? 'Invalid client input';
+			toast.error(error);
+			return;
+		}
 		busy = true;
 		error = null;
 		try {
 			await appStore.client.createClient(wsId, {
-				name: name.trim(),
-				notes: notes.trim() || undefined
+				name: parsed.data.name,
+				notes: parsed.data.notes || undefined
 			});
 			name = '';
 			notes = '';
 			showCreate = false;
 			await load(wsId);
+			toast.success('Client created');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to create client';
+			toast.error(error);
 		} finally {
 			busy = false;
 		}

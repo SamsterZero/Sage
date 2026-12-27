@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Bot, Play, X } from '@lucide/svelte';
+	import { toast } from 'svelte-sonner';
 	import ArtifactPanel from '$lib/components/ArtifactPanel.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { statusBadgeClass } from '$lib/diff';
@@ -92,8 +93,10 @@
 			selectedRunId = run.id;
 			showStartForm = false;
 			await loadProjectRuns(pid);
+			toast.success('Analysis run queued');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to start analysis';
+			toast.error(error);
 		} finally {
 			busy = false;
 		}

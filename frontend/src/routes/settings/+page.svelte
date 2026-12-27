@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { toast } from 'svelte-sonner';
+	import { apiSettingsSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { HealthStatus } from '$lib/types';
 
@@ -10,13 +12,21 @@
 	async function saveAndCheck(e: SubmitEvent) {
 		e.preventDefault();
 		error = null;
-		appStore.setApiSettings(apiUrl, apiKey);
+		const parsed = apiSettingsSchema.safeParse({ apiUrl, apiKey });
+		if (!parsed.success) {
+			error = parsed.error.issues[0]?.message ?? 'Invalid API settings';
+			toast.error(error);
+			return;
+		}
+		appStore.setApiSettings(parsed.data.apiUrl, parsed.data.apiKey);
 		try {
 			health = await appStore.client.health();
 			await appStore.refreshContext();
+			toast.success('Connected to SAGE API');
 		} catch (err) {
 			health = null;
 			error = err instanceof Error ? err.message : 'Health check failed';
+			toast.error(error);
 		}
 	}
 </script>
