@@ -90,6 +90,21 @@ class TestInitialMigration(unittest.TestCase):
         violations = self.conn.execute("PRAGMA foreign_key_check;").fetchall()
         self.assertEqual(violations, [])
 
+    def test_text_primary_keys_reject_null_and_omitted_ids(self) -> None:
+        ts = "2026-12-27T00:00:00Z"
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.conn.execute(
+                "INSERT INTO workspaces (name, slug, is_personal, created_at, updated_at) "
+                "VALUES ('Omitted', 'omitted', 0, ?, ?)",
+                (ts, ts),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.conn.execute(
+                "INSERT INTO workspaces (id, name, slug, is_personal, created_at, updated_at) "
+                "VALUES (NULL, 'NullID', 'null-id', 0, ?, ?)",
+                (ts, ts),
+            )
+
     def test_cross_workspace_client_rejected(self) -> None:
         ts = "2026-12-27T00:00:00Z"
         seed_workspace_and_project(self.conn, workspace_id="ws-1", client_id="client-1", project_id="proj-1")

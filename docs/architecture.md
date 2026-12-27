@@ -89,7 +89,7 @@ model_configurations ──< analysis_runs (ON DELETE SET NULL)
 ## 4. Artifact Versioning & Approval Lifecycle
 
 ### 4.1 Artifact Versioning
-- `agent_artifacts` enforces `UNIQUE (execution_id, artifact_type, version)` and links revisions via `parent_artifact_id REFERENCES agent_artifacts(id) ON DELETE RESTRICT`.
+- `agent_artifacts` enforces `UNIQUE (execution_id, artifact_type, version)` and links revisions via `parent_artifact_id REFERENCES agent_artifacts(id) ON DELETE NO ACTION`.
 - **Agent generation:** Execution `E1` produces `version = 1` (`created_by = 'agent'`, `parent_artifact_id = NULL`).
 - **User edit / revision:** Editing an artifact within `E1` inserts a new row with `execution_id = E1`, `version = 2`, `parent_artifact_id = v1.id`, `created_by = 'user'`, and marks `v1.status = 'superseded'`.
 - **Agent re-run / rollback:** A new execution `E2` produces `version = 1` under `E2` with `parent_artifact_id` pointing to the prior artifact, preserving full cross-execution lineage.

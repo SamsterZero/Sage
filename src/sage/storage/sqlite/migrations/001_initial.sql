@@ -10,7 +10,7 @@ PRAGMA foreign_keys = ON;
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE workspaces (
-    id          TEXT PRIMARY KEY,
+    id          TEXT PRIMARY KEY NOT NULL,
     name        TEXT NOT NULL,
     slug        TEXT NOT NULL UNIQUE,
     is_personal INTEGER NOT NULL DEFAULT 0 CHECK (is_personal IN (0, 1)),
@@ -19,7 +19,7 @@ CREATE TABLE workspaces (
 );
 
 CREATE TABLE clients (
-    id           TEXT PRIMARY KEY,
+    id           TEXT PRIMARY KEY NOT NULL,
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     name         TEXT NOT NULL,
     notes        TEXT,
@@ -30,7 +30,7 @@ CREATE TABLE clients (
 CREATE INDEX idx_clients_workspace_id ON clients(workspace_id);
 
 CREATE TABLE projects (
-    id           TEXT PRIMARY KEY,
+    id           TEXT PRIMARY KEY NOT NULL,
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     client_id    TEXT,
     name         TEXT NOT NULL,
@@ -50,7 +50,7 @@ CREATE INDEX idx_projects_workspace_client ON projects(workspace_id, client_id);
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE sources (
-    id                TEXT PRIMARY KEY,
+    id                TEXT PRIMARY KEY NOT NULL,
     project_id        TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     name              TEXT NOT NULL,
     source_type       TEXT NOT NULL
@@ -110,7 +110,7 @@ END;
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE model_configurations (
-    id                     TEXT PRIMARY KEY,
+    id                     TEXT PRIMARY KEY NOT NULL,
     name                   TEXT NOT NULL UNIQUE,
     provider_type          TEXT NOT NULL
                            CHECK (provider_type IN ('ollama', 'openai_compatible')),
@@ -133,7 +133,7 @@ CREATE UNIQUE INDEX idx_model_configurations_single_default
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE analysis_runs (
-    id              TEXT PRIMARY KEY,
+    id              TEXT PRIMARY KEY NOT NULL,
     project_id      TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     status          TEXT NOT NULL DEFAULT 'queued'
                     CHECK (status IN (
@@ -161,7 +161,7 @@ CREATE INDEX idx_analysis_runs_project_status ON analysis_runs(project_id, statu
 CREATE INDEX idx_analysis_runs_status_created ON analysis_runs(status, created_at);
 
 CREATE TABLE agent_executions (
-    id                  TEXT PRIMARY KEY,
+    id                  TEXT PRIMARY KEY NOT NULL,
     run_id              TEXT NOT NULL REFERENCES analysis_runs(id) ON DELETE CASCADE,
     agent_name          TEXT NOT NULL
                         CHECK (agent_name IN (
@@ -195,7 +195,7 @@ CREATE TABLE agent_executions (
 CREATE INDEX idx_agent_executions_run_stage ON agent_executions(run_id, stage, attempt);
 
 CREATE TABLE agent_artifacts (
-    id                 TEXT PRIMARY KEY,
+    id                 TEXT PRIMARY KEY NOT NULL,
     execution_id       TEXT NOT NULL REFERENCES agent_executions(id) ON DELETE CASCADE,
     artifact_type      TEXT NOT NULL
                        CHECK (artifact_type IN (
@@ -234,7 +234,7 @@ CREATE INDEX idx_agent_execution_inputs_artifact_id ON agent_execution_inputs(ar
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE approvals (
-    id                         TEXT PRIMARY KEY,
+    id                         TEXT PRIMARY KEY NOT NULL,
     artifact_id                TEXT NOT NULL REFERENCES agent_artifacts(id) ON DELETE CASCADE,
     status                     TEXT NOT NULL DEFAULT 'pending'
                                CHECK (status IN (
@@ -254,7 +254,7 @@ CREATE UNIQUE INDEX idx_approvals_one_pending_per_artifact
     ON approvals(artifact_id) WHERE status = 'pending';
 
 CREATE TABLE decisions (
-    id                           TEXT PRIMARY KEY,
+    id                           TEXT PRIMARY KEY NOT NULL,
     artifact_id                  TEXT NOT NULL REFERENCES agent_artifacts(id) ON DELETE CASCADE,
     title                        TEXT NOT NULL,
     decision_type                TEXT NOT NULL
@@ -272,7 +272,7 @@ CREATE TABLE decisions (
 CREATE INDEX idx_decisions_artifact_id ON decisions(artifact_id);
 
 CREATE TABLE integration_configurations (
-    id               TEXT PRIMARY KEY,
+    id               TEXT PRIMARY KEY NOT NULL,
     workspace_id     TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     name             TEXT NOT NULL,
     integration_type TEXT NOT NULL
