@@ -218,7 +218,9 @@
 		</div>
 
 		{#if activeRun?.error_message}
-			<div class="error-banner">{formatRunErrorMessage(activeRun.error_message)}</div>
+			<div class="error-banner">
+				{formatRunErrorMessage(activeRun.error_message, activeRun.status)}
+			</div>
 		{/if}
 
 		<h3>Execution History</h3>

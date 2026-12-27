@@ -10,6 +10,9 @@ describe('user-friendly error formatting', () => {
 		const abortErr = new Error('The operation was aborted');
 		abortErr.name = 'AbortError';
 		expect(toUserErrorMessage(abortErr)).toContain('timed out');
+		expect(toUserErrorMessage(new ApiError(422, 'Unsupported file extension: .timeout'))).toBe(
+			'Unsupported file extension: .timeout'
+		);
 	});
 
 	test('maps ApiError status codes and hides raw UUIDs or HTTP codes', () => {
@@ -31,7 +34,13 @@ describe('user-friendly error formatting', () => {
 		);
 	});
 
-	test('formats run errors without exposing raw stack/connection strings', () => {
+	test('formats run errors and preserves reviewer rejection notes', () => {
+		expect(formatRunErrorMessage('Please include SLA metrics', 'rejected')).toBe(
+			'Please include SLA metrics'
+		);
+		expect(formatRunErrorMessage('Artifact rejected by reviewer')).toBe(
+			'Artifact rejected by reviewer'
+		);
 		expect(formatRunErrorMessage('httpx.ConnectError: [Errno 111] Connection refused')).toContain(
 			"Couldn't connect to the AI model"
 		);

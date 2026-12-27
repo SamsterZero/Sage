@@ -50,6 +50,14 @@ def _redact_event_dict(
     extra = event_dict.pop("extra_data", None)
     if isinstance(extra, dict):
         event_dict["data"] = _redact_mapping(cast(dict[str, Any], extra))
+    extra_kw = event_dict.get("extra")
+    if isinstance(extra_kw, dict) and "extra_data" in extra_kw:
+        extra_kw_dict = cast(dict[str, Any], extra_kw)
+        nested_extra = extra_kw_dict.pop("extra_data")
+        if isinstance(nested_extra, dict) and "data" not in event_dict:
+            event_dict["data"] = _redact_mapping(cast(dict[str, Any], nested_extra))
+        if not extra_kw_dict:
+            event_dict.pop("extra", None)
     for key in list(event_dict.keys()):
         if key.lower() in _REDACTED_KEYS:
             event_dict[key] = "***REDACTED***"

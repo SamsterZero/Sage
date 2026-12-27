@@ -45,7 +45,7 @@ export function createLogger(options?: {
 			censor: '***REDACTED***'
 		},
 		browser: {
-			asObject: false
+			asObject: true
 		}
 	};
 

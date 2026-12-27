@@ -100,6 +100,61 @@ def test_integration_config_crud_and_secret_redaction(tmp_path: Path, monkeypatc
         assert patched.status_code == 200
         assert patched.json()["is_enabled"] is False
         assert patched.json()["secret_ref"] is None
+        assert body["secret_ref"] not in stored
+
+        # Combining external secret_ref + secret_value is rejected on create and update
+        bad_create = client.post(
+            f"/api/v1/workspaces/{ws_id}/integrations",
+            json={
+                "name": "Bad Integration",
+                "integration_type": "webhook",
+                "secret_ref": "EXTERNAL_SECRET",
+                "secret_value": "should-not-overwrite",
+            },
+        )
+        assert bad_create.status_code == 422
+        assert "EXTERNAL_SECRET" not in stored
+
+        # Embedded credentials in config are rejected on create
+        bad_cfg = client.post(
+            f"/api/v1/workspaces/{ws_id}/integrations",
+            json={
+                "name": "Plaintext Config",
+                "integration_type": "webhook",
+                "config": {"nested": {"api_key": "plaintext-leak"}},
+            },
+        )
+        assert bad_cfg.status_code == 422
+
+        # External secret_ref is preserved on clear_secret and delete
+        stored["EXTERNAL_SECRET"] = "keep-me"
+        ext = client.post(
+            f"/api/v1/workspaces/{ws_id}/integrations",
+            json={
+                "name": "External Ref",
+                "integration_type": "webhook",
+                "secret_ref": "EXTERNAL_SECRET",
+            },
+        )
+        assert ext.status_code == 201
+        ext_id = ext.json()["id"]
+
+        bad_patch = client.patch(
+            f"/api/v1/integrations/{ext_id}",
+            json={"secret_ref": "EXTERNAL_SECRET", "secret_value": "nope"},
+        )
+        assert bad_patch.status_code == 422
+        assert stored["EXTERNAL_SECRET"] == "keep-me"
+
+        cleared_ext = client.patch(
+            f"/api/v1/integrations/{ext_id}",
+            json={"clear_secret": True},
+        )
+        assert cleared_ext.status_code == 200
+        assert stored["EXTERNAL_SECRET"] == "keep-me"
+
+        assert client.delete(f"/api/v1/integrations/{ext_id}").status_code == 204
+        assert stored["EXTERNAL_SECRET"] == "keep-me"
 
         deleted = client.delete(f"/api/v1/integrations/{body['id']}")
         assert deleted.status_code == 204

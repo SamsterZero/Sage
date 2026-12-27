@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import os
 import re
@@ -11,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import keyring
-from keyring.errors import KeyringError
+from keyring.errors import KeyringError, PasswordDeleteError
 
 KEYRING_SERVICE_NAME = "sage-integrations"
 _SAFE_SECRET_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -82,6 +81,9 @@ class SecretResolver:
         keyring.set_password(KEYRING_SERVICE_NAME, secret_ref, secret_value)
 
     def delete_local_secret(self, secret_ref: str) -> None:
-        """Remove a secret from the local OS keyring if present."""
-        with contextlib.suppress(KeyringError):
+        """Remove a secret from the local OS keyring if present; raise on backend failure."""
+        try:
             keyring.delete_password(KEYRING_SERVICE_NAME, secret_ref)
+        except PasswordDeleteError:
+            # Already absent from the keyring; nothing left to delete.
+            return

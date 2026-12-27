@@ -53,15 +53,16 @@ export function createSageClient(config: ClientConfig) {
 			headers.set('Content-Type', 'application/json');
 		}
 
+		const safePath = path.split('?')[0];
 		let resp: Response;
 		try {
 			resp = await fetch(`${base}${path}`, { ...init, headers });
 		} catch (err) {
 			logger.error(
 				{
-					path,
+					path: safePath,
 					method: init.method ?? 'GET',
-					err: err instanceof Error ? err.message : String(err)
+					errName: err instanceof Error ? err.name : 'UnknownError'
 				},
 				'API network request failed'
 			);
@@ -78,7 +79,7 @@ export function createSageClient(config: ClientConfig) {
 				// fallback to status text
 			}
 			logger.error(
-				{ path, method: init.method ?? 'GET', status: resp.status, detail },
+				{ path: safePath, method: init.method ?? 'GET', status: resp.status },
 				'API request returned error status'
 			);
 			throw new ApiError(resp.status, detail);

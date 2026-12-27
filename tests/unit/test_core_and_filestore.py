@@ -59,13 +59,21 @@ def test_production_logging_only_emits_errors(capsys: pytest.CaptureFixture[str]
     logger.info("info hidden")
     logger.warning("warning hidden")
     logger.error("error visible", api_key="secret-value")
+    logger.error(
+        "extra shape visible",
+        extra={"extra_data": {"token": "extra-secret", "safe": "yes"}},
+    )
 
     out = capsys.readouterr().out.strip().splitlines()
-    assert len(out) == 1
+    assert len(out) == 2
     payload = json.loads(out[0])
     assert payload["event"] == "error visible"
     assert payload["level"] == "error"
     assert payload["api_key"] == "***REDACTED***"
+
+    extra_payload = json.loads(out[1])
+    assert extra_payload["data"]["token"] == "***REDACTED***"
+    assert extra_payload["data"]["safe"] == "yes"
 
     # Restore default logging level for subsequent tests
     configure_logging("INFO", env="development")

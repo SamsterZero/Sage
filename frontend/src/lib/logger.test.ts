@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Writable } from 'node:stream';
+// @ts-expect-error pino/browser does not ship a separate declaration file
+import pinoBrowser from 'pino/browser';
 import { createLogger } from './logger';
 
 function captureLogs(production: boolean) {
@@ -38,5 +40,27 @@ describe('pino logger', () => {
 		log.error('e');
 
 		expect(lines).toHaveLength(4);
+	});
+
+	test('browser asObject mode redacts credential fields', () => {
+		const written: Record<string, unknown>[] = [];
+		const browserLog = pinoBrowser({
+			level: 'error',
+			redact: {
+				paths: ['api_key', '*.api_key'],
+				censor: '***REDACTED***'
+			},
+			browser: {
+				asObject: true,
+				write: (obj: unknown) => {
+					written.push(obj as Record<string, unknown>);
+				}
+			}
+		});
+		browserLog.error({ api_key: 'disposable-test-key', safe: 'ok' }, 'browser error');
+
+		expect(written).toHaveLength(1);
+		expect(written[0].api_key).toBe('***REDACTED***');
+		expect(written[0].safe).toBe('ok');
 	});
 });

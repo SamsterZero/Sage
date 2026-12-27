@@ -32,9 +32,17 @@ def _render_bullets(lines: list[str], title: str, items: list[object]) -> None:
     for item in items:
         if isinstance(item, dict):
             item_d = cast(dict[str, Any], item)
-            label = item_d.get("name") or item_d.get("title") or item_d.get("id") or ""
+            label = (
+                item_d.get("name_or_role")
+                or item_d.get("name")
+                or item_d.get("title")
+                or item_d.get("id")
+                or ""
+            )
             desc = (
                 item_d.get("description")
+                or item_d.get("objective")
+                or item_d.get("summary")
                 or item_d.get("rationale")
                 or item_d.get("impact")
                 or item_d.get("mitigation")
@@ -46,6 +54,32 @@ def _render_bullets(lines: list[str], title: str, items: list[object]) -> None:
                 lines.append(f"- **{label}**")
             else:
                 lines.append(f"- {item_d}")
+
+            for field_key, field_label in (
+                ("category", "Category"),
+                ("phase_id", "Phase"),
+                ("estimate", "Estimate"),
+                ("estimate_confidence", "Confidence"),
+                ("estimated_cost_tier", "Cost Tier"),
+                ("complexity", "Complexity"),
+                ("maintainability", "Maintainability"),
+                ("influence", "Influence"),
+            ):
+                val = item_d.get(field_key)
+                if val:
+                    lines.append(f"  - {field_label}: {val}")
+
+            for list_key, list_label in (
+                ("deliverables", "Deliverables"),
+                ("dependencies", "Dependencies"),
+                ("acceptance_criteria", "Acceptance Criteria"),
+                ("pros", "Pros"),
+                ("cons", "Cons"),
+                ("interests", "Interests"),
+            ):
+                vals = _as_list(item_d.get(list_key))
+                if vals:
+                    lines.append(f"  - {list_label}: {', '.join(str(v) for v in vals)}")
         else:
             lines.append(f"- {item}")
     lines.append("")
@@ -110,7 +144,7 @@ def render_artifact_markdown(artifact: AgentArtifact) -> str:
         _render_bullets(lines, "Deliverables", _as_list(c.get("deliverables")))
         _render_bullets(lines, "Acceptance Criteria", _as_list(c.get("acceptance_criteria")))
         _render_bullets(lines, "Risks", _as_list(c.get("risks")))
-        est = _as_dict(c.get("estimates"))
+        est = c.get("estimates_and_confidence") or c.get("estimates")
         if est:
             lines.extend(["### Estimates & Confidence", str(est), ""])
 

@@ -126,6 +126,8 @@ class ModelService:
         validated_endpoint = _validate_endpoint(raw_endpoint, provider_type, self._allowed_hosts)
 
         resolved_secret_ref = secret_ref.strip() if secret_ref and secret_ref.strip() else None
+        if resolved_secret_ref and resolved_secret_ref.startswith("sage_integration_"):
+            raise ValidationError("ModelConfiguration cannot use an integration secret_ref")
         if api_key is not None and api_key.strip():
             resolved_secret_ref = resolved_secret_ref or f"sage_model_{model_id}"
             self._secrets.set_local_secret(resolved_secret_ref, api_key.strip())
@@ -196,7 +198,7 @@ class ModelService:
             updates["is_default"] = is_default
 
         if clear_api_key:
-            if existing.secret_ref:
+            if existing.secret_ref and not existing.secret_ref.startswith("sage_integration_"):
                 self._secrets.delete_local_secret(existing.secret_ref)
             updates["secret_ref"] = None
             updates["has_api_key"] = False
@@ -206,11 +208,15 @@ class ModelService:
                 if secret_ref and secret_ref.strip()
                 else existing.secret_ref or f"sage_model_{model_id}"
             )
+            if target_ref.startswith("sage_integration_"):
+                raise ValidationError("ModelConfiguration cannot use an integration secret_ref")
             self._secrets.set_local_secret(target_ref, api_key.strip())
             updates["secret_ref"] = target_ref
             updates["has_api_key"] = True
         elif secret_ref is not None:
             cleaned_ref = secret_ref.strip() or None
+            if cleaned_ref and cleaned_ref.startswith("sage_integration_"):
+                raise ValidationError("ModelConfiguration cannot use an integration secret_ref")
             updates["secret_ref"] = cleaned_ref
             updates["has_api_key"] = bool(cleaned_ref)
 
@@ -218,7 +224,7 @@ class ModelService:
 
     def delete(self, model_id: str) -> None:
         existing = self.get(model_id)
-        if existing.secret_ref:
+        if existing.secret_ref and not existing.secret_ref.startswith("sage_integration_"):
             self._secrets.delete_local_secret(existing.secret_ref)
         if not self._repo.delete(model_id):
             raise NotFoundError(f"ModelConfiguration not found: {model_id}")

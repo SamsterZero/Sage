@@ -37,14 +37,6 @@ export function toUserErrorMessage(
 	}
 
 	if (
-		(err instanceof Error && err.name === 'AbortError') ||
-		lower.includes('timed out') ||
-		lower.includes('timeout')
-	) {
-		return 'The request took too long and timed out. Please try again.';
-	}
-
-	if (
 		raw.includes('ModelConfiguration not found: providers') ||
 		raw.includes('ModelConfiguration not found: assignments')
 	) {
@@ -61,8 +53,11 @@ export function toUserErrorMessage(
 		if (err.status === 413) {
 			return 'The uploaded file is too large to process.';
 		}
-		if (err.status === 422 && (!raw || looksTechnical(raw))) {
-			return 'Please check the entered information and try again.';
+		if (err.status === 422) {
+			if (!raw || looksTechnical(raw)) {
+				return 'Please check the entered information and try again.';
+			}
+			return raw;
 		}
 		if (err.status >= 500) {
 			return 'The server ran into an unexpected problem. Please try again in a moment.';
@@ -72,6 +67,14 @@ export function toUserErrorMessage(
 		}
 	}
 
+	if (
+		(err instanceof Error && err.name === 'AbortError') ||
+		lower.includes('timed out') ||
+		lower.includes('timeout')
+	) {
+		return 'The request took too long and timed out. Please try again.';
+	}
+
 	if (!raw || looksTechnical(raw)) {
 		return fallback;
 	}
@@ -79,8 +82,13 @@ export function toUserErrorMessage(
 	return raw;
 }
 
-export function formatRunErrorMessage(rawMessage: string): string {
-	const lower = rawMessage.toLowerCase();
+export function formatRunErrorMessage(rawMessage: string, status?: string): string {
+	const trimmed = rawMessage.trim();
+	if (status === 'rejected' || trimmed === 'Artifact rejected by reviewer') {
+		return trimmed || 'Artifact rejected by reviewer.';
+	}
+
+	const lower = trimmed.toLowerCase();
 	if (
 		lower.includes('connection refused') ||
 		lower.includes('unreachable') ||

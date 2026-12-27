@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request, status
 
 from sage.core.config import Settings
+from sage.core.security import SecretResolver
 from sage.services.analysis_service import AnalysisService
 from sage.services.export_service import ExportService
 from sage.services.integration_service import IntegrationService
@@ -71,7 +72,11 @@ def verify_api_key(
 
 
 def get_workspace_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> WorkspaceService:
-    return WorkspaceService(SQLiteWorkspaceRepository(db))
+    return WorkspaceService(
+        SQLiteWorkspaceRepository(db),
+        integrations=SQLiteIntegrationConfigRepository(db),
+        secrets=SecretResolver(),
+    )
 
 
 def get_client_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ClientService:
