@@ -44,7 +44,7 @@ Sage/
 
 ## 3. Normalized Database Design
 
-The authoritative schema is defined in [001_initial.sql](file:///home/Samster/Projects/Python/Sage/src/sage/storage/sqlite/migrations/001_initial.sql).
+The authoritative schema is defined in [001_initial.sql](../src/sage/storage/sqlite/migrations/001_initial.sql).
 
 ### 3.1 Entity Relationships
 

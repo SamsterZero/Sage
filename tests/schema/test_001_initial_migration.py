@@ -221,6 +221,15 @@ class TestInitialMigration(unittest.TestCase):
             (ts,),
         )
 
+        # Deleting art-1 alone while art-2 references it is rejected (NO ACTION at statement end)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.conn.execute("DELETE FROM agent_artifacts WHERE id = 'art-1'")
+
+        # Deleting the owning execution cascades and removes the complete artifact lineage
+        self.conn.execute("DELETE FROM agent_executions WHERE id = 'exec-1'")
+        remaining = self.conn.execute("SELECT COUNT(*) FROM agent_artifacts").fetchone()[0]
+        self.assertEqual(remaining, 0)
+
     def test_approval_lifecycle_single_pending_invariant(self) -> None:
         ts = "2026-12-27T00:00:00Z"
         seed_workspace_and_project(self.conn)

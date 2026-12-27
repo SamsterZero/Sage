@@ -204,7 +204,7 @@ CREATE TABLE agent_artifacts (
                            'implementation_plan'
                        )),
     version            INTEGER NOT NULL CHECK (version >= 1),
-    parent_artifact_id TEXT REFERENCES agent_artifacts(id) ON DELETE RESTRICT,
+    parent_artifact_id TEXT REFERENCES agent_artifacts(id) ON DELETE NO ACTION,
     created_by         TEXT NOT NULL CHECK (created_by IN ('agent', 'user')),
     schema_version     TEXT NOT NULL,
     content_json       TEXT NOT NULL,
