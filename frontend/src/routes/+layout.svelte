@@ -1,13 +1,11 @@
 <script lang="ts">
 	import '../app.css';
 	import {
-		Briefcase,
 		Cpu,
 		FolderKanban,
 		Layers,
 		LayoutDashboard,
 		PlusCircle,
-		RefreshCw,
 		Settings,
 		Sparkles,
 		Users,
@@ -16,13 +14,12 @@
 	import { onMount } from 'svelte';
 	import { Toaster } from 'svelte-sonner';
 	import { page } from '$app/state';
+	import ContextSwitcher from '$lib/components/ContextSwitcher.svelte';
 	import NewProblemDialog from '$lib/components/NewProblemDialog.svelte';
-	import Button from '$lib/components/ui/Button.svelte';
+	import NewProjectDialog from '$lib/components/NewProjectDialog.svelte';
 	import { appStore } from '$lib/state.svelte';
 
 	let { children } = $props();
-	const isModelsPage = $derived(page.url.pathname === '/models');
-	const isDashboardPage = $derived(page.url.pathname === '/');
 
 	const primaryNav = [
 		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -40,11 +37,6 @@
 	onMount(() => {
 		void appStore.refreshContext();
 	});
-
-	async function onWorkspaceChange(id: string) {
-		appStore.selectWorkspace(id);
-		await appStore.refreshContext();
-	}
 </script>
 
 <div class="shell">
@@ -53,23 +45,6 @@
 			<Sparkles class="h-5 w-5 text-teal-400" />
 			<span><span class="text-teal-400">SAGE</span> Solver</span>
 		</div>
-
-		<label class="mb-3 px-1 text-xs font-medium text-slate-400">
-			<span class="row" style="gap: 0.4rem;">
-				<Briefcase class="h-3.5 w-3.5 text-slate-400" />
-				Workspace
-			</span>
-			<select
-				value={appStore.activeWorkspace?.id ?? ''}
-				onchange={(e) => onWorkspaceChange((e.currentTarget as HTMLSelectElement).value)}
-			>
-				{#each appStore.workspaces as ws (ws.id)}
-					<option value={ws.id}>
-						{ws.name}{ws.is_personal && ws.name.toLowerCase() !== 'personal' ? ' (Personal)' : ''}
-					</option>
-				{/each}
-			</select>
-		</label>
 
 		{#each primaryNav as item (item.href)}
 			<a href={item.href} class={['nav-link', page.url.pathname === item.href && 'active']}>
@@ -88,44 +63,14 @@
 				<span>{item.label}</span>
 			</a>
 		{/each}
+
+		<div class="mt-auto pt-3">
+			<div class="mb-2 border-t border-slate-800"></div>
+			<ContextSwitcher />
+		</div>
 	</aside>
 
 	<div class="main">
-		<header class="topbar">
-			<div class="context-bar">
-				{#if !isModelsPage}
-					<label style="flex-direction: row; align-items: center; gap: 0.45rem;">
-						<FolderKanban class="h-4 w-4 text-slate-400" />
-						<span>Problem</span>
-						<select
-							value={appStore.activeProject?.id ?? ''}
-							onchange={(e) => appStore.selectProject((e.currentTarget as HTMLSelectElement).value)}
-						>
-							{#if appStore.projects.length === 0}
-								<option value="">No problems yet</option>
-							{:else}
-								{#each appStore.projects as p (p.id)}
-									<option value={p.id}>{p.name}</option>
-								{/each}
-							{/if}
-						</select>
-					</label>
-				{/if}
-			</div>
-			{#if !isModelsPage && !isDashboardPage}
-				<div class="row">
-					<Button size="sm" onclick={() => (appStore.newProblemOpen = true)}>
-						<PlusCircle class="h-3.5 w-3.5" />
-						New Problem
-					</Button>
-					<Button variant="secondary" size="sm" onclick={() => appStore.refreshContext()}>
-						<RefreshCw class="h-3.5 w-3.5" />
-						Refresh
-					</Button>
-				</div>
-			{/if}
-		</header>
-
 		<main class="content">
 			{#if appStore.error}
 				<div class="error-banner">{appStore.error}</div>
@@ -135,5 +80,16 @@
 	</div>
 </div>
 
+<button
+	type="button"
+	class="fixed right-6 bottom-6 z-40 inline-flex items-center gap-2 rounded-full bg-teal-500 px-5 py-3 text-sm font-semibold text-slate-950 shadow-xl transition-all hover:scale-105 hover:bg-teal-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 cursor-pointer"
+	aria-label="New Problem"
+	onclick={() => (appStore.newProblemOpen = true)}
+>
+	<PlusCircle class="h-5 w-5" />
+	<span>New Problem</span>
+</button>
+
+<NewProjectDialog bind:open={appStore.newProjectOpen} />
 <NewProblemDialog bind:open={appStore.newProblemOpen} />
-<Toaster theme="dark" richColors position="bottom-right" />
+<Toaster theme="dark" richColors position="top-right" />

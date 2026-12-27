@@ -27,7 +27,7 @@ flowchart TB
 
 ## Managing Clients
 
-- Navigate to **Clients** and select the target workspace in the top bar.
+- Navigate to **Clients** and select the target workspace from the **Workspace & Problem** switcher at the bottom of the sidebar.
 - Click **Add Client** to open the client dialog and enter client names and engagement notes.
 - Client ownership is enforced at the database level: a project in Workspace A cannot be linked to a client from Workspace B.
 

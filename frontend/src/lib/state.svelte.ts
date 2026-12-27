@@ -30,6 +30,7 @@ class SageAppStore {
 	loading = $state(false);
 	error = $state<string | null>(null);
 	newProblemOpen = $state(false);
+	newProjectOpen = $state(false);
 
 	get client() {
 		return createSageClient({

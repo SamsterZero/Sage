@@ -1,67 +1,14 @@
 <script lang="ts">
-	import { FolderKanban, Plus } from '@lucide/svelte';
+	import { FolderKanban, Plus, Trash2 } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
-	import { projectCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
-	import type { Client, ProjectStatus } from '$lib/types';
+	import type { Project, ProjectStatus } from '$lib/types';
 
-	let clients = $state<Client[]>([]);
-	let name = $state('');
-	let description = $state('');
-	let clientId = $state('');
-	let openCreate = $state(false);
 	let error = $state<string | null>(null);
 	let busy = $state(false);
-
-	$effect(() => {
-		const wsId = appStore.activeWorkspace?.id;
-		if (!wsId) {
-			clients = [];
-			return;
-		}
-		void appStore.client
-			.listClients(wsId)
-			.then((res) => (clients = res))
-			.catch((err) => (error = err instanceof Error ? err.message : 'Failed to load clients'));
-	});
-
-	async function create(e: SubmitEvent) {
-		e.preventDefault();
-		const wsId = appStore.activeWorkspace?.id;
-		if (!wsId) return;
-		const parsed = projectCreateSchema.safeParse({
-			name,
-			description,
-			client_id: clientId || null
-		});
-		if (!parsed.success) {
-			error = parsed.error.issues[0]?.message ?? 'Invalid project input';
-			toast.error(error);
-			return;
-		}
-		busy = true;
-		error = null;
-		try {
-			const proj = await appStore.client.createProject(wsId, {
-				name: parsed.data.name,
-				description: parsed.data.description || undefined,
-				client_id: parsed.data.client_id ?? null
-			});
-			name = '';
-			description = '';
-			openCreate = false;
-			appStore.selectProject(proj.id);
-			await appStore.refreshContext();
-			toast.success(`Project "${proj.name}" created`);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to create project';
-			toast.error(error);
-		} finally {
-			busy = false;
-		}
-	}
+	let confirmDeleteProject = $state<Project | null>(null);
 
 	async function setStatus(id: string, status: ProjectStatus) {
 		try {
@@ -74,14 +21,21 @@
 		}
 	}
 
-	async function remove(id: string) {
+	async function confirmDelete() {
+		if (!confirmDeleteProject) return;
+		const target = confirmDeleteProject;
+		busy = true;
+		error = null;
 		try {
-			await appStore.client.deleteProject(id);
+			await appStore.client.deleteProject(target.id);
+			confirmDeleteProject = null;
 			await appStore.refreshContext();
-			toast.success('Project deleted');
+			toast.success(`Project "${target.name}" deleted`);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to delete project';
 			toast.error(error);
+		} finally {
+			busy = false;
 		}
 	}
 </script>
@@ -91,7 +45,11 @@
 		<FolderKanban class="h-6 w-6 text-teal-400" />
 		Projects
 	</h1>
-	<Button size="sm" onclick={() => (openCreate = true)} disabled={!appStore.activeWorkspace}>
+	<Button
+		size="sm"
+		onclick={() => (appStore.newProjectOpen = true)}
+		disabled={!appStore.activeWorkspace}
+	>
 		<Plus class="h-4 w-4" />
 		New Project
 	</Button>
@@ -101,42 +59,16 @@
 	<div class="error-banner">{error}</div>
 {/if}
 
-<Dialog
-	bind:open={openCreate}
-	title="New Project"
-	description="Create a problem-solving project in the active workspace."
->
-	<form class="stack" onsubmit={create}>
-		<label>
-			Project Name
-			<input type="text" bind:value={name} required placeholder="Invoice Reconciliation" />
-		</label>
-		<label>
-			Client (optional)
-			<select bind:value={clientId}>
-				<option value="">Personal / Unassigned</option>
-				{#each clients as c (c.id)}
-					<option value={c.id}>{c.name}</option>
-				{/each}
-			</select>
-		</label>
-		<label>
-			Description
-			<textarea bind:value={description} placeholder="Scope and goals..."></textarea>
-		</label>
-		<div class="row" style="justify-content: flex-end;">
-			<Button variant="secondary" onclick={() => (openCreate = false)}>Cancel</Button>
-			<button type="submit" disabled={busy || !appStore.activeWorkspace}>Create Project</button>
-		</div>
-	</form>
-</Dialog>
-
 <div class="card">
 	<h2>Workspace Projects</h2>
 	{#if appStore.projects.length === 0}
 		<div class="stack" style="align-items: flex-start;">
-			<p class="muted">No projects in this workspace yet.</p>
-			<Button size="sm" onclick={() => (openCreate = true)} disabled={!appStore.activeWorkspace}>
+			<p class="muted" style="margin: 0;">No projects in this workspace yet.</p>
+			<Button
+				size="sm"
+				onclick={() => (appStore.newProjectOpen = true)}
+				disabled={!appStore.activeWorkspace}
+			>
 				<Plus class="h-4 w-4" />
 				Create First Project
 			</Button>
@@ -156,7 +88,7 @@
 						<td>
 							<strong>{p.name}</strong>
 							{#if p.description}
-								<div class="muted">{p.description}</div>
+								<div class="muted line-clamp-2">{p.description}</div>
 							{/if}
 						</td>
 						<td>
@@ -170,11 +102,25 @@
 								<option value="archived">archived</option>
 							</select>
 						</td>
-						<td class="row">
-							<button type="button" class="secondary" onclick={() => appStore.selectProject(p.id)}>
-								Select
-							</button>
-							<button type="button" class="danger" onclick={() => remove(p.id)}>Delete</button>
+						<td>
+							<div class="row" style="flex-wrap: nowrap; gap: 0.4rem;">
+								<Button
+									variant="secondary"
+									size="sm"
+									onclick={() => appStore.selectProject(p.id)}
+								>
+									Select
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									class="text-slate-400 hover:text-rose-400"
+									onclick={() => (confirmDeleteProject = p)}
+								>
+									<Trash2 class="h-3.5 w-3.5" />
+									Delete
+								</Button>
+							</div>
 						</td>
 					</tr>
 				{/each}
@@ -182,3 +128,29 @@
 		</table>
 	{/if}
 </div>
+
+<Dialog
+	open={confirmDeleteProject !== null}
+	title="Delete Project"
+	description="This will permanently delete the project, its ingested sources, and its analysis history."
+>
+	{#if confirmDeleteProject}
+		<div class="stack">
+			<p class="text-sm text-slate-300" style="margin: 0;">
+				Are you sure you want to delete <strong>{confirmDeleteProject.name}</strong>?
+			</p>
+			<div class="row" style="justify-content: flex-end;">
+				<Button
+					variant="secondary"
+					onclick={() => (confirmDeleteProject = null)}
+					disabled={busy}
+				>
+					Cancel
+				</Button>
+				<Button variant="destructive" onclick={confirmDelete} disabled={busy}>
+					{busy ? 'Deleting...' : 'Delete Project'}
+				</Button>
+			</div>
+		</div>
+	{/if}
+</Dialog>

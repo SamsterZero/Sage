@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowRight, Bot, FileText, PlusCircle } from '@lucide/svelte';
+	import { ArrowRight, Bot, FileText } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
@@ -56,12 +56,6 @@
 
 <div class="row" style="justify-content: space-between;">
 	<h1>Dashboard</h1>
-	{#if appStore.projects.length > 0}
-		<Button onclick={() => (appStore.newProblemOpen = true)}>
-			<PlusCircle class="h-4 w-4" />
-			New Problem
-		</Button>
-	{/if}
 </div>
 
 {#if error}
@@ -84,19 +78,13 @@
 		<p class="muted" style="margin: 0;">Loading problems...</p>
 	</Card>
 {:else if !appStore.error && appStore.projects.length === 0}
-	<Card class="row justify-between border-teal-500/30 bg-teal-500/10">
-		<div>
-			<h2 style="margin-bottom: 0.25rem;">
-				Bring a problem and evidence. SAGE helps design the solution.
-			</h2>
-			<p class="muted" style="margin: 0;">
-				Start with a problem description or documents — no manual workspace or project setup required.
-			</p>
-		</div>
-		<Button onclick={() => (appStore.newProblemOpen = true)}>
-			<PlusCircle class="h-4 w-4" />
-			Start a New Problem
-		</Button>
+	<Card class="border-teal-500/30 bg-teal-500/10">
+		<h2 style="margin-bottom: 0.25rem;">
+			Bring a problem and evidence. SAGE helps design the solution.
+		</h2>
+		<p class="muted" style="margin: 0;">
+			Click <strong>New Problem</strong> in the sidebar to describe a problem or upload documents — no manual workspace or project setup required.
+		</p>
 	</Card>
 {:else if appStore.projects.length > 0}
 	<div class="grid-2">

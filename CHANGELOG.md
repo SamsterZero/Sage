@@ -8,7 +8,8 @@ All notable changes to SAGE are documented in this file.
 - Added database migration `002_multi_provider.sql` expanding `model_configurations` (`provider_type`, `secret_ref`, `capabilities_json`, `provider_config_json`) and adding `agent_model_assignments`.
 - Implemented provider adapters (`OllamaProvider`, `OpenAICompatibleProvider` for OpenAI / llama.cpp / LM Studio / vLLM / generic endpoints, `AnthropicProvider`, and `GeminiProvider`) with explicit `ProviderCapabilities` and `ProviderError` retryability classification.
 - Updated `ModelService`, `/api/v1/models` (`/providers`, `/{id}/discover`, `/assignments`), `SageWorker`, and `HarnessRunner` for per-agent model assignment, secret-ref API key storage, and fail-fast handling on authentication/connection errors.
-- Redesigned `/models` into **AI Providers** with provider SVG icons (including Docker & Podman deployment indicators), live connection testing, model discovery, and per-agent model assignment.
+- Redesigned `/models` into **AI Providers** with provider tabs and SVG icons (including Docker & Podman deployment indicators), live connection testing, model discovery, iOS-style `Switch` toggles, and per-agent model assignment.
+- Replaced the top app bar with a unified **Workspace & Problem** popover switcher at the bottom of the sidebar (with keyboard navigation and search above 7 problems), moved **New Problem** to a bottom-right floating action button, extracted `NewProjectDialog`, and cleaned up the **Dashboard** and **Projects** tables.
 
 ### Phase 6 — Web Interface (SvelteKit + TypeScript + Bun)
 - Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun, Tailwind CSS v4, shadcn-svelte primitives (`Button`, `Badge`, `Card`, `Dialog`, `Sheet`), `@lucide/svelte` icons, `zod` schema validation, `svelte-sonner` toasts, and `ui-ux-pro-max` Teal/slate design tokens.
