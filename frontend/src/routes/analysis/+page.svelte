@@ -4,6 +4,7 @@
 	import ArtifactPanel from '$lib/components/ArtifactPanel.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
+	import Switch from '$lib/components/ui/Switch.svelte';
 	import { statusBadgeClass } from '$lib/diff';
 	import { appStore } from '$lib/state.svelte';
 	import type {
@@ -168,10 +169,7 @@
 				{/each}
 			</select>
 		</label>
-		<label style="flex-direction: row; align-items: center; gap: 0.5rem;">
-			<input type="checkbox" bind:checked={autoAdvance} />
-			<span>Auto-advance past approval gates</span>
-		</label>
+		<Switch bind:checked={autoAdvance} label="Auto-advance past approval gates" />
 		<div class="row" style="justify-content: flex-end;">
 			<Button variant="secondary" onclick={() => (openStartDialog = false)}>Cancel</Button>
 			<button type="submit" disabled={busy || !appStore.activeProject}>Queue Analysis Run</button>

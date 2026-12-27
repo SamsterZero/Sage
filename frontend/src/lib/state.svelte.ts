@@ -27,6 +27,7 @@ class SageAppStore {
 	selectedProjectId = $state(readStorage(LS_PROJECT_ID, ''));
 	workspaces = $state<Workspace[]>([]);
 	projects = $state<Project[]>([]);
+	loading = $state(false);
 	error = $state<string | null>(null);
 	newProblemOpen = $state(false);
 
@@ -63,6 +64,7 @@ class SageAppStore {
 	}
 
 	async refreshContext(): Promise<void> {
+		this.loading = true;
 		this.error = null;
 		try {
 			this.workspaces = await this.client.listWorkspaces();
@@ -84,6 +86,8 @@ class SageAppStore {
 			}
 		} catch (err) {
 			this.error = err instanceof Error ? err.message : 'Failed to load SAGE context';
+		} finally {
+			this.loading = false;
 		}
 	}
 }

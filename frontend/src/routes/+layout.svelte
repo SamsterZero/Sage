@@ -21,6 +21,8 @@
 	import { appStore } from '$lib/state.svelte';
 
 	let { children } = $props();
+	const isModelsPage = $derived(page.url.pathname === '/models');
+	const isDashboardPage = $derived(page.url.pathname === '/');
 
 	const primaryNav = [
 		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -52,6 +54,23 @@
 			<span><span class="text-teal-400">SAGE</span> Solver</span>
 		</div>
 
+		<label class="mb-3 px-1 text-xs font-medium text-slate-400">
+			<span class="row" style="gap: 0.4rem;">
+				<Briefcase class="h-3.5 w-3.5 text-slate-400" />
+				Workspace
+			</span>
+			<select
+				value={appStore.activeWorkspace?.id ?? ''}
+				onchange={(e) => onWorkspaceChange((e.currentTarget as HTMLSelectElement).value)}
+			>
+				{#each appStore.workspaces as ws (ws.id)}
+					<option value={ws.id}>
+						{ws.name}{ws.is_personal && ws.name.toLowerCase() !== 'personal' ? ' (Personal)' : ''}
+					</option>
+				{/each}
+			</select>
+		</label>
+
 		{#each primaryNav as item (item.href)}
 			<a href={item.href} class={['nav-link', page.url.pathname === item.href && 'active']}>
 				<item.icon class="h-4 w-4 shrink-0" />
@@ -74,46 +93,37 @@
 	<div class="main">
 		<header class="topbar">
 			<div class="context-bar">
-				<label style="flex-direction: row; align-items: center; gap: 0.45rem;">
-					<Briefcase class="h-4 w-4 text-slate-400" />
-					<span>Workspace</span>
-					<select
-						value={appStore.activeWorkspace?.id ?? ''}
-						onchange={(e) => onWorkspaceChange((e.currentTarget as HTMLSelectElement).value)}
-					>
-						{#each appStore.workspaces as ws (ws.id)}
-							<option value={ws.id}>{ws.name}{ws.is_personal ? ' (Personal)' : ''}</option>
-						{/each}
-					</select>
-				</label>
-
-				<label style="flex-direction: row; align-items: center; gap: 0.45rem;">
-					<FolderKanban class="h-4 w-4 text-slate-400" />
-					<span>Problem</span>
-					<select
-						value={appStore.activeProject?.id ?? ''}
-						onchange={(e) => appStore.selectProject((e.currentTarget as HTMLSelectElement).value)}
-					>
-						{#if appStore.projects.length === 0}
-							<option value="">No problems yet</option>
-						{:else}
-							{#each appStore.projects as p (p.id)}
-								<option value={p.id}>{p.name}</option>
-							{/each}
-						{/if}
-					</select>
-				</label>
+				{#if !isModelsPage}
+					<label style="flex-direction: row; align-items: center; gap: 0.45rem;">
+						<FolderKanban class="h-4 w-4 text-slate-400" />
+						<span>Problem</span>
+						<select
+							value={appStore.activeProject?.id ?? ''}
+							onchange={(e) => appStore.selectProject((e.currentTarget as HTMLSelectElement).value)}
+						>
+							{#if appStore.projects.length === 0}
+								<option value="">No problems yet</option>
+							{:else}
+								{#each appStore.projects as p (p.id)}
+									<option value={p.id}>{p.name}</option>
+								{/each}
+							{/if}
+						</select>
+					</label>
+				{/if}
 			</div>
-			<div class="row">
-				<Button size="sm" onclick={() => (appStore.newProblemOpen = true)}>
-					<PlusCircle class="h-3.5 w-3.5" />
-					New Problem
-				</Button>
-				<Button variant="secondary" size="sm" onclick={() => appStore.refreshContext()}>
-					<RefreshCw class="h-3.5 w-3.5" />
-					Refresh
-				</Button>
-			</div>
+			{#if !isModelsPage && !isDashboardPage}
+				<div class="row">
+					<Button size="sm" onclick={() => (appStore.newProblemOpen = true)}>
+						<PlusCircle class="h-3.5 w-3.5" />
+						New Problem
+					</Button>
+					<Button variant="secondary" size="sm" onclick={() => appStore.refreshContext()}>
+						<RefreshCw class="h-3.5 w-3.5" />
+						Refresh
+					</Button>
+				</div>
+			{/if}
 		</header>
 
 		<main class="content">

@@ -16,6 +16,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
+	import Switch from '$lib/components/ui/Switch.svelte';
 	import { modelCreateSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type {
@@ -46,7 +47,154 @@
 		}
 	];
 
-	let providers = $state<ProviderDescriptor[]>([]);
+	const DEFAULT_PROVIDERS: ProviderDescriptor[] = [
+		{
+			provider_type: 'ollama',
+			display_name: 'Ollama',
+			category: 'local',
+			default_endpoint: 'http://localhost:11434',
+			requires_api_key: false,
+			supports_discovery: true,
+			supports_pull: true,
+			default_capabilities: {
+				text_generation: true,
+				structured_json: true,
+				tool_calling: true,
+				streaming: true,
+				embeddings: true,
+				vision: false,
+				model_discovery: true
+			}
+		},
+		{
+			provider_type: 'llamacpp',
+			display_name: 'llama.cpp',
+			category: 'local',
+			default_endpoint: 'http://localhost:8080',
+			requires_api_key: false,
+			supports_discovery: true,
+			supports_pull: false,
+			default_capabilities: {
+				text_generation: true,
+				structured_json: true,
+				tool_calling: false,
+				streaming: true,
+				embeddings: true,
+				vision: false,
+				model_discovery: true
+			}
+		},
+		{
+			provider_type: 'lmstudio',
+			display_name: 'LM Studio',
+			category: 'local',
+			default_endpoint: 'http://localhost:1234',
+			requires_api_key: false,
+			supports_discovery: true,
+			supports_pull: false,
+			default_capabilities: {
+				text_generation: true,
+				structured_json: true,
+				tool_calling: true,
+				streaming: true,
+				embeddings: true,
+				vision: false,
+				model_discovery: true
+			}
+		},
+		{
+			provider_type: 'vllm',
+			display_name: 'vLLM',
+			category: 'local',
+			default_endpoint: 'http://localhost:8001',
+			requires_api_key: false,
+			supports_discovery: true,
+			supports_pull: false,
+			default_capabilities: {
+				text_generation: true,
+				structured_json: true,
+				tool_calling: true,
+				streaming: true,
+				embeddings: true,
+				vision: false,
+				model_discovery: true
+			}
+		},
+		{
+			provider_type: 'openai',
+			display_name: 'OpenAI',
+			category: 'cloud',
+			default_endpoint: 'https://api.openai.com',
+			requires_api_key: true,
+			supports_discovery: true,
+			supports_pull: false,
+			default_capabilities: {
+				text_generation: true,
+				structured_json: true,
+				tool_calling: true,
+				streaming: true,
+				embeddings: true,
+				vision: true,
+				model_discovery: true
+			}
+		},
+		{
+			provider_type: 'anthropic',
+			display_name: 'Anthropic',
+			category: 'cloud',
+			default_endpoint: 'https://api.anthropic.com',
+			requires_api_key: true,
+			supports_discovery: true,
+			supports_pull: false,
+			default_capabilities: {
+				text_generation: true,
+				structured_json: false,
+				tool_calling: true,
+				streaming: true,
+				embeddings: false,
+				vision: true,
+				model_discovery: true
+			}
+		},
+		{
+			provider_type: 'gemini',
+			display_name: 'Google Gemini',
+			category: 'cloud',
+			default_endpoint: 'https://generativelanguage.googleapis.com',
+			requires_api_key: true,
+			supports_discovery: true,
+			supports_pull: false,
+			default_capabilities: {
+				text_generation: true,
+				structured_json: true,
+				tool_calling: true,
+				streaming: true,
+				embeddings: true,
+				vision: true,
+				model_discovery: true
+			}
+		},
+		{
+			provider_type: 'openai_compatible',
+			display_name: 'OpenAI-Compatible',
+			category: 'generic',
+			default_endpoint: 'http://localhost:8000',
+			requires_api_key: false,
+			supports_discovery: true,
+			supports_pull: false,
+			default_capabilities: {
+				text_generation: true,
+				structured_json: true,
+				tool_calling: false,
+				streaming: true,
+				embeddings: false,
+				vision: false,
+				model_discovery: true
+			}
+		}
+	];
+
+	let providers = $state<ProviderDescriptor[]>(DEFAULT_PROVIDERS);
 	let models = $state<ModelConfiguration[]>([]);
 	let assignments = $state<AgentModelAssignment[]>([]);
 	let healthMap = $state<Record<string, ModelHealth>>({});
@@ -72,10 +220,22 @@
 	const selectedDescriptor = $derived(
 		providers.find((p) => p.provider_type === providerType) ?? null
 	);
+	const defaultModel = $derived(models.find((m) => m.is_default) ?? null);
 
 	onMount(() => {
 		void load();
 	});
+
+	function formatLoadError(err: unknown): string {
+		const msg = err instanceof Error ? err.message : 'Failed to load AI provider settings';
+		if (
+			msg.includes('ModelConfiguration not found: providers') ||
+			msg.includes('ModelConfiguration not found: assignments')
+		) {
+			return 'Your backend API (sage-api) needs a restart to enable the new AI provider endpoints. Restart the backend server and click Retry.';
+		}
+		return msg;
+	}
 
 	async function load() {
 		error = null;
@@ -89,7 +249,7 @@
 			models = modelList;
 			assignments = assignmentList;
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load AI provider settings';
+			error = formatLoadError(err);
 		}
 	}
 
@@ -285,35 +445,36 @@
 	<div>
 		<h1>AI Providers</h1>
 		<p class="muted" style="margin: 0;">
-			Configure local runtimes, cloud APIs, or OpenAI-compatible endpoints and assign models per agent.
+			Configure local runtimes, cloud APIs, or OpenAI-compatible endpoints.
 		</p>
 	</div>
-	<Button onclick={openAddDialog}>
-		<Plus class="h-4 w-4" />
-		Add Provider
-	</Button>
+	{#if models.length > 0}
+		<Button onclick={openAddDialog}>
+			<Plus class="h-4 w-4" />
+			Add Provider
+		</Button>
+	{/if}
 </div>
 
 {#if error}
-	<div class="card" style="border-color: var(--danger); margin-bottom: 1rem;">{error}</div>
+	<div class="card row" style="justify-content: space-between; border-color: var(--danger); margin-bottom: 1rem;">
+		<span>{error}</span>
+		<Button variant="secondary" size="sm" onclick={() => void load()}>Retry</Button>
+	</div>
 {/if}
 
 <section class="stack" style="margin-bottom: 1.5rem;">
-	<div class="row" style="justify-content: space-between;">
-		<h2 style="margin: 0;">Configured Providers</h2>
-		<div class="row text-xs muted">
-			<ProviderIcon provider="docker" size={16} />
-			<span>Docker &amp;</span>
-			<ProviderIcon provider="podman" size={16} />
-			<span>Podman container runtimes supported via HTTP endpoints</span>
-		</div>
-	</div>
-
 	{#if models.length === 0}
-		<Card>
+		<Card class="stack">
 			<p class="muted" style="margin: 0;">
 				No AI providers configured yet. Document ingestion works without a provider; add one when you are ready to run analyses.
 			</p>
+			<div>
+				<Button onclick={openAddDialog}>
+					<Plus class="h-4 w-4" />
+					Add Provider
+				</Button>
+			</div>
 		</Card>
 	{:else}
 		{#each models as m (m.id)}
@@ -420,59 +581,78 @@
 	{/if}
 </section>
 
-<section class="stack">
-	<div>
-		<h2 style="margin-bottom: 0.2rem;">Agent Model Assignment</h2>
-		<p class="muted" style="margin: 0;">
-			Assign a specific provider/model to each agent stage, or leave on Global Default.
-		</p>
-	</div>
+{#if models.length > 0}
+	<section class="stack">
+		<div>
+			<h2 style="margin-bottom: 0.2rem;">Agent Model Assignment</h2>
+			<p class="muted" style="margin: 0;">
+				Global Default:
+				<strong>
+					{defaultModel ? `${defaultModel.name} (${defaultModel.model_identifier})` : 'None set'}
+				</strong>
+			</p>
+		</div>
 
-	<Card class="stack">
-		{#each AGENT_LABELS as item (item.agent)}
-			<div class="row" style="justify-content: space-between; gap: 1rem;">
-				<div class="row" style="gap: 0.65rem;">
-					<Bot class="h-4 w-4 text-teal-400" />
-					<div>
-						<div class="text-sm font-medium">{item.title}</div>
-						<div class="muted text-xs">{item.subtitle}</div>
+		<Card class="stack">
+			{#each AGENT_LABELS as item (item.agent)}
+				<div class="row" style="justify-content: space-between; gap: 1rem;">
+					<div class="row" style="gap: 0.65rem;">
+						<Bot class="h-4 w-4 text-teal-400" />
+						<div>
+							<div class="text-sm font-medium">{item.title}</div>
+							<div class="muted text-xs">{item.subtitle}</div>
+						</div>
 					</div>
+					<select
+						value={assignedModelFor(item.agent)}
+						onchange={(e) => onAssignAgent(item.agent, (e.currentTarget as HTMLSelectElement).value)}
+						style="max-width: 22rem;"
+						aria-label={`Model for ${item.title}`}
+					>
+						<option value="">Use Global Default</option>
+						{#each models as m (m.id)}
+							<option value={m.id}>{m.name} ({m.provider_type} · {m.model_identifier})</option>
+						{/each}
+					</select>
 				</div>
-				<select
-					value={assignedModelFor(item.agent)}
-					onchange={(e) => onAssignAgent(item.agent, (e.currentTarget as HTMLSelectElement).value)}
-					style="max-width: 22rem;"
-					aria-label={`Model for ${item.title}`}
-				>
-					<option value="">Use Global Default</option>
-					{#each models as m (m.id)}
-						<option value={m.id}>{m.name} ({m.provider_type} · {m.model_identifier})</option>
-					{/each}
-				</select>
-			</div>
-		{/each}
-	</Card>
-</section>
+			{/each}
+		</Card>
+	</section>
+{/if}
 
 <Dialog
 	bind:open={openDialog}
 	title={editingId ? 'Edit AI Provider' : 'Add AI Provider'}
 	description="Connect a local inference runtime, cloud API, or OpenAI-compatible endpoint."
+	class="max-w-2xl"
 >
 	<form class="stack" onsubmit={saveProvider}>
-		<label>
-			Provider Type
-			<select
-				value={providerType}
-				onchange={(e) => onProviderTypeChange((e.currentTarget as HTMLSelectElement).value as ProviderType)}
+		<div>
+			<div class="muted text-xs" style="margin-bottom: 0.4rem;">Provider</div>
+			<div
+				role="tablist"
+				aria-label="Provider Type"
+				class="grid grid-cols-2 gap-2 sm:grid-cols-4"
 			>
 				{#each providers as p (p.provider_type)}
-					<option value={p.provider_type}>
-						{p.display_name} ({p.category})
-					</option>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={providerType === p.provider_type}
+						onclick={() => onProviderTypeChange(p.provider_type)}
+						class={[
+							'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors cursor-pointer',
+							providerType === p.provider_type
+								? 'border-teal-400 bg-teal-500/15 text-teal-200'
+								: 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-600 hover:bg-slate-800/70'
+						]}
+					>
+						<ProviderIcon provider={p.provider_type} size={16} />
+						<span class="truncate">{p.display_name}</span>
+					</button>
 				{/each}
-			</select>
-		</label>
+			</div>
+		</div>
 
 		<div class="grid-2">
 			<label>
@@ -506,32 +686,45 @@
 				/>
 			</label>
 			<label>
-				Secret Reference (for containers / env vars)
-				<input bind:value={secretRef} placeholder="Optional: e.g. openai_api_key" />
+				Context Window
+				<input type="number" min="512" bind:value={contextWindow} required />
 			</label>
 		</div>
 
-		{#if editingId}
-			<label class="row">
-				<input type="checkbox" bind:checked={clearApiKey} style="width: auto;" />
-				Clear stored API key
+		<div class="grid-2">
+			<label>
+				Secret Reference (containers / env vars)
+				<input bind:value={secretRef} placeholder="Optional: e.g. openai_api_key" />
 			</label>
-		{/if}
+			{#if providerType === 'ollama'}
+				<label>
+					Runtime Mode
+					<select bind:value={runtimeMode}>
+						<option value="external">External Ollama</option>
+						<option value="managed">Managed Ollama</option>
+					</select>
+				</label>
+			{:else}
+				<div class="row" style="align-items: flex-end; padding-bottom: 0.45rem;">
+					<Switch bind:checked={isDefault} label="Set as global default provider" />
+				</div>
+			{/if}
+		</div>
 
 		{#if providerType === 'ollama'}
-			<label>
-				Runtime Mode
-				<select bind:value={runtimeMode}>
-					<option value="external">External Ollama</option>
-					<option value="managed">Managed Ollama</option>
-				</select>
-			</label>
+			<Switch bind:checked={isDefault} label="Set as global default provider" />
 		{/if}
 
-		<label class="row">
-			<input type="checkbox" bind:checked={isDefault} style="width: auto;" />
-			Set as global default provider
-		</label>
+		{#if editingId}
+			<Switch bind:checked={clearApiKey} label="Clear stored API key" />
+		{/if}
+
+		<div class="row text-xs muted" style="gap: 0.4rem;">
+			<ProviderIcon provider="docker" size={14} />
+			<span>Docker &amp;</span>
+			<ProviderIcon provider="podman" size={14} />
+			<span>Podman container runtimes supported via HTTP endpoints</span>
+		</div>
 
 		<div class="row" style="justify-content: flex-end;">
 			<Button type="button" variant="secondary" onclick={() => (openDialog = false)}>

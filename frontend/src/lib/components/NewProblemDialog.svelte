@@ -5,6 +5,7 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
+	import Switch from '$lib/components/ui/Switch.svelte';
 	import { problemIntakeSchema } from '$lib/schemas';
 	import { appStore } from '$lib/state.svelte';
 	import type { Client, ModelConfiguration } from '$lib/types';
@@ -246,10 +247,9 @@
 						</select>
 					</label>
 				</div>
-				<label class="row" style="margin-top: 0.5rem;">
-					<input type="checkbox" bind:checked={autoAdvance} style="width: auto;" />
-					Auto-advance past approval gates
-				</label>
+				<div style="margin-top: 0.65rem;">
+					<Switch bind:checked={autoAdvance} label="Auto-advance past approval gates" />
+				</div>
 			{/if}
 		</div>
 

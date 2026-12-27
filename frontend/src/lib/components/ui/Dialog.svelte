@@ -22,7 +22,7 @@
 		/>
 		<DialogPrimitive.Content
 			class={cn(
-				'fixed top-1/2 left-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2',
+				'fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg max-h-[85vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2',
 				'rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl',
 				'focus:outline-none',
 				className

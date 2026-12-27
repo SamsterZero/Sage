@@ -143,3 +143,44 @@ def test_models_validation_ssrf_and_partial_patch(tmp_path: Path) -> None:
 def test_non_loopback_host_requires_api_key(tmp_path: Path) -> None:
     with pytest.raises(ValidationError):
         create_app(Settings(data_dir=tmp_path, host="0.0.0.0", api_key=None))
+
+
+def test_multi_provider_endpoints_and_assignments(tmp_path: Path) -> None:
+    app = create_app(Settings(data_dir=tmp_path))
+    with TestClient(app) as client:
+        providers = client.get("/api/v1/models/providers")
+        assert providers.status_code == 200
+        assert any(p["provider_type"] == "openai" for p in providers.json())
+
+        assignments = client.get("/api/v1/models/assignments")
+        assert assignments.status_code == 200
+        assert assignments.json() == []
+
+        models = client.get("/api/v1/models").json()
+        default_id = models[0]["id"]
+        put_res = client.put(
+            "/api/v1/models/assignments/problem_analyst",
+            json={"model_config_id": default_id},
+        )
+        assert put_res.status_code == 200
+        assert put_res.json()["model_config_id"] == default_id
+
+        del_res = client.delete("/api/v1/models/assignments/problem_analyst")
+        assert del_res.status_code == 204
+
+
+def test_list_models_empty_returns_200_and_providers_route_not_matched_as_id(
+    tmp_path: Path,
+) -> None:
+    app = create_app(Settings(data_dir=tmp_path))
+    with TestClient(app) as client:
+        for model in client.get("/api/v1/models").json():
+            assert client.delete(f"/api/v1/models/{model['id']}").status_code == 204
+
+        empty_models = client.get("/api/v1/models")
+        assert empty_models.status_code == 200
+        assert empty_models.json() == []
+
+        providers = client.get("/api/v1/models/providers")
+        assert providers.status_code == 200
+        assert len(providers.json()) >= 8

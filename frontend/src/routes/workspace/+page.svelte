@@ -20,6 +20,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import Dialog from '$lib/components/ui/Dialog.svelte';
+	import Switch from '$lib/components/ui/Switch.svelte';
 	import Sheet from '$lib/components/ui/Sheet.svelte';
 	import { statusBadgeClass } from '$lib/diff';
 	import { manualSourceSchema } from '$lib/schemas';
@@ -517,10 +518,7 @@
 					{/each}
 				</select>
 			</label>
-			<label style="flex-direction: row; align-items: center; gap: 0.5rem;">
-				<input type="checkbox" bind:checked={autoAdvance} />
-				<span>Auto-advance past approval gates</span>
-			</label>
+			<Switch bind:checked={autoAdvance} label="Auto-advance past approval gates" />
 			<div class="row" style="justify-content: flex-end;">
 				<Button variant="secondary" onclick={() => (openStartRunDialog = false)}>Cancel</Button>
 				<button type="submit" disabled={busy}>Queue Run</button>
