@@ -26,3 +26,9 @@ flowchart LR
 - **Workspace & Client Switcher:** Use the unified switcher at the bottom of the sidebar to switch workspaces or filter by client (with search when more than 7 clients exist).
 - **Project Workspace (`/projects/[id]`):** Click any project row on **Dashboard** or **Projects** to track the 3-stage pipeline (`Problem Analysis -> Solution Design -> Implementation Plan`), inspect generated artifacts, compare solution alternatives, search or add evidence in the Evidence Drawer, and approve or request revisions at each human gate.
 - **Administration & Settings:** **Workspaces** and **Clients** are under **Administration**, while **Settings** (`/settings`, housing **AI Providers** and **API & Connection**), the **Theme** toggle (dark/light), and the collapsible sidebar toggle live at the bottom of the sidebar.
+
+## Logging & Production Mode
+
+- **Backend (`structlog`):** Emits single-line structured JSON logs with automatic secret redaction. Set `SAGE_ENV=production` to enforce `ERROR`-only logging across `sage`, `uvicorn`, and `httpx` (`Settings.resolved_log_level()`).
+- **Frontend (`pino`):** Logs client/API diagnostics via `pino` with secret redaction, automatically restricting output to `error` logs in production builds (`import.meta.env.PROD` / `NODE_ENV=production`).
+- **User-Friendly UI Errors:** Network failures, HTTP status codes, and raw provider errors are translated into plain, actionable messages in the UI while technical details are recorded in logs.

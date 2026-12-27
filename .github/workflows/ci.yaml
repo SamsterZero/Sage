@@ -6,8 +6,40 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Detect changed areas
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend:
+              - 'src/**'
+              - 'tests/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - '.github/workflows/ci.yaml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yaml'
+
   python-checks:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -38,6 +70,8 @@ jobs:
           uv run pyright
 
   frontend-checks:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,3 +96,21 @@ jobs:
           bun run check
           bun test
           bun run build
+
+  ci-summary:
+    needs: [changes, python-checks, frontend-checks]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify triggered checks succeeded
+        run: |
+          if [[ "${{ needs.changes.result }}" != "success" ]]; then
+            exit 1
+          fi
+          if [[ "${{ needs.python-checks.result }}" == "failure" || "${{ needs.python-checks.result }}" == "cancelled" ]]; then
+            exit 1
+          fi
+          if [[ "${{ needs.frontend-checks.result }}" == "failure" || "${{ needs.frontend-checks.result }}" == "cancelled" ]]; then
+            exit 1
+          fi
+          echo "CI passed (backend=${{ needs.changes.outputs.backend }}, frontend=${{ needs.changes.outputs.frontend }})"
