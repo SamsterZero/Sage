@@ -21,7 +21,7 @@
 	}: Props = $props();
 
 	const variantClasses: Record<Variant, string> = {
-		default: 'bg-sky-600 text-white hover:bg-sky-500 shadow-xs',
+		default: 'bg-teal-600 text-white hover:bg-teal-500 shadow-xs',
 		secondary: 'bg-slate-800 text-slate-100 border border-slate-700 hover:bg-slate-700',
 		outline: 'border border-slate-700 bg-transparent text-slate-200 hover:bg-slate-800',
 		destructive: 'bg-rose-600 text-white hover:bg-rose-500 shadow-xs',
@@ -38,8 +38,8 @@
 
 <button
 	class={cn(
-		'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors',
-		'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70',
+		'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors duration-150',
+		'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/80',
 		'disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
 		variantClasses[variant],
 		sizeClasses[size],

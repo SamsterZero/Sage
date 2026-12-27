@@ -48,8 +48,8 @@
 <div class="shell">
 	<aside class="sidebar">
 		<div class="brand">
-			<Sparkles class="h-5 w-5 text-sky-400" />
-			<span><span class="text-sky-400">SAGE</span> Workspace</span>
+			<Sparkles class="h-5 w-5 text-teal-400" />
+			<span><span class="text-teal-400">SAGE</span> Workspace</span>
 		</div>
 		{#each navItems as item (item.href)}
 			<a href={item.href} class={['nav-link', page.url.pathname === item.href && 'active']}>
