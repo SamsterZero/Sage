@@ -13,6 +13,7 @@ from sage.domain.entities import ModelConfiguration
 from sage.domain.enums import ProviderType, RuntimeMode
 from sage.providers.base import LLMMessage, LLMRequest
 from sage.providers.ollama import OllamaProvider
+from sage.providers.openai_compatible import OpenAICompatibleProvider
 from sage.providers.registry import create_provider
 
 
@@ -153,8 +154,8 @@ def test_ollama_generate_http_error_and_registry() -> None:
     with pytest.raises(StorageError):
         provider.generate(LLMRequest(messages=[LLMMessage(role="user", content="hi")]))
 
-    with pytest.raises(ValidationError):
-        create_provider(_make_config(provider_type=ProviderType.OPENAI_COMPATIBLE))
+    provider_compat = create_provider(_make_config(provider_type=ProviderType.OPENAI_COMPATIBLE))
+    assert isinstance(provider_compat, OpenAICompatibleProvider)
 
 
 def test_ollama_context_window_overrides_stale_num_ctx_and_rejects_malformed_chat() -> None:

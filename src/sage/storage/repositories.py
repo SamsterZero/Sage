@@ -7,6 +7,7 @@ from typing import Any, Protocol
 from sage.domain.entities import (
     AgentArtifact,
     AgentExecution,
+    AgentModelAssignment,
     AnalysisRun,
     Approval,
     Client,
@@ -19,7 +20,7 @@ from sage.domain.entities import (
     SourceSearchHit,
     Workspace,
 )
-from sage.domain.enums import AnalysisStage, ApprovalStatus, ArtifactStatus, RunStatus
+from sage.domain.enums import AgentName, AnalysisStage, ApprovalStatus, ArtifactStatus, RunStatus
 
 
 class WorkspaceRepository(Protocol):
@@ -57,6 +58,13 @@ class ModelConfigRepository(Protocol):
     def update(self, config: ModelConfiguration) -> ModelConfiguration: ...
     def patch(self, config_id: str, updates: dict[str, Any]) -> ModelConfiguration: ...
     def delete(self, config_id: str) -> bool: ...
+
+
+class AgentModelAssignmentRepository(Protocol):
+    def list_all(self) -> list[AgentModelAssignment]: ...
+    def get(self, agent_name: AgentName) -> AgentModelAssignment | None: ...
+    def upsert(self, assignment: AgentModelAssignment) -> AgentModelAssignment: ...
+    def delete(self, agent_name: AgentName) -> bool: ...
 
 
 class IntegrationConfigRepository(Protocol):

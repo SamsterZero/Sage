@@ -4,6 +4,12 @@ All notable changes to SAGE are documented in this file.
 
 ## Unreleased
 
+### Multi-Provider AI Inference Architecture
+- Added database migration `002_multi_provider.sql` expanding `model_configurations` (`provider_type`, `secret_ref`, `capabilities_json`, `provider_config_json`) and adding `agent_model_assignments`.
+- Implemented provider adapters (`OllamaProvider`, `OpenAICompatibleProvider` for OpenAI / llama.cpp / LM Studio / vLLM / generic endpoints, `AnthropicProvider`, and `GeminiProvider`) with explicit `ProviderCapabilities` and `ProviderError` retryability classification.
+- Updated `ModelService`, `/api/v1/models` (`/providers`, `/{id}/discover`, `/assignments`), `SageWorker`, and `HarnessRunner` for per-agent model assignment, secret-ref API key storage, and fail-fast handling on authentication/connection errors.
+- Redesigned `/models` into **AI Providers** with provider SVG icons (including Docker & Podman deployment indicators), live connection testing, model discovery, and per-agent model assignment.
+
 ### Phase 6 — Web Interface (SvelteKit + TypeScript + Bun)
 - Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun, Tailwind CSS v4, shadcn-svelte primitives (`Button`, `Badge`, `Card`, `Dialog`, `Sheet`), `@lucide/svelte` icons, `zod` schema validation, `svelte-sonner` toasts, and `ui-ux-pro-max` Teal/slate design tokens.
 - Added problem-first intake (`POST /api/v1/problems` via `ProblemService` and `/new`) that automatically resolves or creates a `Personal` workspace, creates the project, ingests manual descriptions and multi-file uploads (PDF, DOCX, Markdown, JSON, Plain Text) with duplicate/error reporting, and queues analysis without manual setup friction.

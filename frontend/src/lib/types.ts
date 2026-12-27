@@ -1,7 +1,16 @@
 export type ProjectStatus = 'active' | 'archived' | 'completed';
 export type SourceType = 'manual' | 'mom_json' | 'mom_markdown' | 'markdown' | 'pdf' | 'docx';
 export type ProcessingStatus = 'pending' | 'processed' | 'failed';
-export type ProviderType = 'ollama' | 'openai_compatible';
+export type ProviderType =
+	| 'ollama'
+	| 'llamacpp'
+	| 'lmstudio'
+	| 'vllm'
+	| 'openai'
+	| 'anthropic'
+	| 'gemini'
+	| 'openai_compatible';
+export type AgentName = 'problem_analyst' | 'solution_architect' | 'implementation_planner';
 export type RuntimeMode = 'external' | 'managed';
 export type RunStatus =
 	'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
@@ -69,6 +78,27 @@ export interface SourceSearchHit {
 	rank: number;
 }
 
+export interface ProviderCapabilities {
+	text_generation: boolean;
+	structured_json: boolean;
+	tool_calling: boolean;
+	streaming: boolean;
+	embeddings: boolean;
+	vision: boolean;
+	model_discovery: boolean;
+}
+
+export interface ProviderDescriptor {
+	provider_type: ProviderType;
+	display_name: string;
+	category: 'local' | 'cloud' | 'generic';
+	default_endpoint: string;
+	requires_api_key: boolean;
+	supports_discovery: boolean;
+	supports_pull: boolean;
+	default_capabilities: ProviderCapabilities;
+}
+
 export interface ModelConfiguration {
 	id: string;
 	name: string;
@@ -78,18 +108,32 @@ export interface ModelConfiguration {
 	model_identifier: string;
 	context_window: number;
 	generation_params: Record<string, unknown>;
+	secret_ref: string | null;
+	has_api_key: boolean;
+	capabilities: ProviderCapabilities;
+	provider_config: Record<string, unknown>;
 	is_default: boolean;
 	created_at: string;
 	updated_at: string;
 }
 
+export interface AgentModelAssignment {
+	agent_name: AgentName;
+	model_config_id: string;
+	updated_at: string;
+}
+
 export interface ModelHealth {
 	healthy: boolean;
+	provider_type: ProviderType;
 	endpoint: string;
 	model_identifier: string;
 	model_available: boolean;
 	runtime_mode: RuntimeMode;
 	detail: string;
+	error_kind: string | null;
+	supports_discovery: boolean;
+	capabilities: ProviderCapabilities;
 	available_models: string[];
 }
 

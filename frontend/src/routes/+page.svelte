@@ -57,12 +57,10 @@
 		<LayoutDashboard class="h-6 w-6 text-teal-400" />
 		Dashboard
 	</h1>
-	<a href="/new">
-		<Button>
-			<PlusCircle class="h-4 w-4" />
-			New Problem
-		</Button>
-	</a>
+	<Button onclick={() => (appStore.newProblemOpen = true)}>
+		<PlusCircle class="h-4 w-4" />
+		New Problem
+	</Button>
 </div>
 
 {#if error}
@@ -76,12 +74,10 @@
 			Start with a problem description or documents — no manual workspace or project setup required.
 		</p>
 	</div>
-	<a href="/new">
-		<Button>
-			<PlusCircle class="h-4 w-4" />
-			Start a New Problem
-		</Button>
-	</a>
+	<Button onclick={() => (appStore.newProblemOpen = true)}>
+		<PlusCircle class="h-4 w-4" />
+		Start a New Problem
+	</Button>
 </Card>
 
 <div class="grid-3">

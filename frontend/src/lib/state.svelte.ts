@@ -28,6 +28,7 @@ class SageAppStore {
 	workspaces = $state<Workspace[]>([]);
 	projects = $state<Project[]>([]);
 	error = $state<string | null>(null);
+	newProblemOpen = $state(false);
 
 	get client() {
 		return createSageClient({

@@ -108,6 +108,47 @@ describe('createSageClient', () => {
 			globalThis.fetch = originalFetch;
 		}
 	});
+
+	test('listProviders and setAgentAssignment call multi-provider endpoints', async () => {
+		const originalFetch = globalThis.fetch;
+		try {
+			globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+				if (String(url).endsWith('/api/v1/models/providers')) {
+					return new Response(
+						JSON.stringify([
+							{
+								provider_type: 'openai',
+								display_name: 'OpenAI',
+								category: 'cloud',
+								default_endpoint: 'https://api.openai.com',
+								requires_api_key: true,
+								supports_discovery: true,
+								supports_pull: false
+							}
+						]),
+						{ status: 200, headers: { 'Content-Type': 'application/json' } }
+					);
+				}
+				expect(init?.method).toBe('PUT');
+				return new Response(
+					JSON.stringify({
+						agent_name: 'solution_architect',
+						model_config_id: 'm-1',
+						updated_at: '2026-01-01T00:00:00Z'
+					}),
+					{ status: 200, headers: { 'Content-Type': 'application/json' } }
+				);
+			}) as typeof fetch;
+
+			const client = createSageClient({ baseUrl: 'http://127.0.0.1:8000' });
+			const providers = await client.listProviders();
+			expect(providers[0]?.provider_type).toBe('openai');
+			const assigned = await client.setAgentAssignment('solution_architect', 'm-1');
+			expect(assigned.model_config_id).toBe('m-1');
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
 });
 
 describe('zod schemas', () => {
@@ -139,6 +180,18 @@ describe('zod schemas', () => {
 		).toBe(true);
 		expect(
 			problemIntakeSchema.safeParse({ title: '', description: '', fileCount: 2 }).success
+		).toBe(true);
+		expect(
+			modelCreateSchema.safeParse({
+				name: 'OpenAI Cloud',
+				provider_type: 'openai',
+				runtime_mode: 'external',
+				endpoint: 'https://api.openai.com',
+				model_identifier: 'gpt-4o-mini',
+				context_window: 16384,
+				is_default: false,
+				api_key: 'sk-test'
+			}).success
 		).toBe(true);
 	});
 });

@@ -16,6 +16,7 @@ from sage.services.workspace_service import ClientService, ProjectService, Works
 from sage.storage.filestore import FileStore
 from sage.storage.sqlite.connection import DatabaseManager
 from sage.storage.sqlite.repos import (
+    SQLiteAgentModelAssignmentRepository,
     SQLiteClientRepository,
     SQLiteModelConfigRepository,
     SQLiteProjectRepository,
@@ -100,6 +101,7 @@ def get_model_service(
     return ModelService(
         SQLiteModelConfigRepository(db),
         allowed_hosts=settings.resolved_allowed_model_hosts(),
+        assignments_repo=SQLiteAgentModelAssignmentRepository(db),
     )
 
 

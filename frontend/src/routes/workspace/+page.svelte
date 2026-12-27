@@ -264,12 +264,10 @@
 		</h1>
 		<p class="muted">No problem selected yet. Start a new problem to begin.</p>
 		<div>
-			<a href="/new">
-				<Button>
-					<Plus class="h-4 w-4" />
-					Start a New Problem
-				</Button>
-			</a>
+			<Button onclick={() => (appStore.newProblemOpen = true)}>
+				<Plus class="h-4 w-4" />
+				Start a New Problem
+			</Button>
 		</div>
 	</Card>
 {:else}

@@ -1,6 +1,8 @@
 import type {
 	AgentArtifact,
 	AgentExecution,
+	AgentModelAssignment,
+	AgentName,
 	AnalysisRun,
 	AnalysisStage,
 	Approval,
@@ -12,6 +14,9 @@ import type {
 	ProblemCreateResponse,
 	Project,
 	ProjectStatus,
+	ProviderCapabilities,
+	ProviderDescriptor,
+	ProviderType,
 	RuntimeMode,
 	Source,
 	SourceChunk,
@@ -171,20 +176,29 @@ export function createSageClient(config: ClientConfig) {
 		deleteSource: (sourceId: string) =>
 			request<void>(`/api/v1/sources/${sourceId}`, { method: 'DELETE' }),
 
+		listProviders: () => request<ProviderDescriptor[]>('/api/v1/models/providers'),
 		listModels: () => request<ModelConfiguration[]>('/api/v1/models'),
 		createModel: (body: {
 			name: string;
+			provider_type?: ProviderType;
 			runtime_mode: RuntimeMode;
-			endpoint: string;
+			endpoint?: string;
 			model_identifier: string;
 			context_window: number;
 			is_default: boolean;
+			api_key?: string;
+			secret_ref?: string;
+			capabilities?: Partial<ProviderCapabilities>;
+			provider_config?: Record<string, unknown>;
 		}) =>
 			request<ModelConfiguration>('/api/v1/models', {
 				method: 'POST',
 				body: JSON.stringify({ provider_type: 'ollama', ...body })
 			}),
-		updateModel: (id: string, body: Partial<ModelConfiguration>) =>
+		updateModel: (
+			id: string,
+			body: Partial<ModelConfiguration> & { api_key?: string; clear_api_key?: boolean }
+		) =>
 			request<ModelConfiguration>(`/api/v1/models/${id}`, {
 				method: 'PATCH',
 				body: JSON.stringify(body)
@@ -192,8 +206,17 @@ export function createSageClient(config: ClientConfig) {
 		deleteModel: (id: string) => request<void>(`/api/v1/models/${id}`, { method: 'DELETE' }),
 		checkModelHealth: (id: string) =>
 			request<ModelHealth>(`/api/v1/models/${id}/health`, { method: 'POST' }),
+		discoverModels: (id: string) => request<string[]>(`/api/v1/models/${id}/discover`),
 		pullModel: (id: string) =>
 			request<ModelHealth>(`/api/v1/models/${id}/pull`, { method: 'POST' }),
+		listAgentAssignments: () => request<AgentModelAssignment[]>('/api/v1/models/assignments'),
+		setAgentAssignment: (agentName: AgentName, modelConfigId: string) =>
+			request<AgentModelAssignment>(`/api/v1/models/assignments/${agentName}`, {
+				method: 'PUT',
+				body: JSON.stringify({ model_config_id: modelConfigId })
+			}),
+		clearAgentAssignment: (agentName: AgentName) =>
+			request<void>(`/api/v1/models/assignments/${agentName}`, { method: 'DELETE' }),
 
 		listAnalyses: (projectId: string) =>
 			request<AnalysisRun[]>(`/api/v1/projects/${projectId}/analyses`),

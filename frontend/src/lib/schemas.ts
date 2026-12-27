@@ -27,8 +27,20 @@ export const manualSourceSchema = z.object({
 });
 
 export const modelCreateSchema = z.object({
-	name: z.string().trim().min(1, 'Model name is required').max(120),
-	runtime_mode: z.enum(['external', 'managed']),
+	name: z.string().trim().min(1, 'Provider name is required').max(120),
+	provider_type: z
+		.enum([
+			'ollama',
+			'llamacpp',
+			'lmstudio',
+			'vllm',
+			'openai',
+			'anthropic',
+			'gemini',
+			'openai_compatible'
+		])
+		.default('ollama'),
+	runtime_mode: z.enum(['external', 'managed']).default('external'),
 	endpoint: z
 		.string()
 		.trim()
@@ -38,7 +50,9 @@ export const modelCreateSchema = z.object({
 		}),
 	model_identifier: z.string().trim().min(1, 'Model identifier is required'),
 	context_window: z.coerce.number().int().min(512, 'Context window must be at least 512'),
-	is_default: z.boolean()
+	is_default: z.boolean(),
+	api_key: z.string().trim().optional(),
+	secret_ref: z.string().trim().optional()
 });
 
 export const apiSettingsSchema = z.object({

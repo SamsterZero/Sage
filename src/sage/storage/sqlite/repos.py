@@ -5,20 +5,23 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from typing import Any
+from typing import Any, cast
 
 from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
 from sage.domain.entities import (
+    AgentModelAssignment,
     Client,
     IntegrationConfiguration,
     ModelConfiguration,
     Project,
+    ProviderCapabilities,
     Source,
     SourceChunk,
     SourceSearchHit,
     Workspace,
 )
 from sage.domain.enums import (
+    AgentName,
     IntegrationType,
     ProcessingStatus,
     ProjectStatus,
@@ -306,6 +309,12 @@ class SQLiteModelConfigRepository:
 
     @staticmethod
     def _row_to_entity(row: sqlite3.Row) -> ModelConfiguration:
+        caps_raw: dict[str, Any] = (
+            cast(dict[str, Any], json.loads(row["capabilities_json"]))
+            if row["capabilities_json"]
+            else {}
+        )
+        secret_ref = row["secret_ref"]
         return ModelConfiguration(
             id=row["id"],
             name=row["name"],
@@ -315,6 +324,12 @@ class SQLiteModelConfigRepository:
             model_identifier=row["model_identifier"],
             context_window=row["context_window"],
             generation_params=json.loads(row["generation_params_json"]),
+            secret_ref=secret_ref,
+            has_api_key=bool(secret_ref),
+            capabilities=ProviderCapabilities.model_validate(caps_raw),
+            provider_config=(
+                json.loads(row["provider_config_json"]) if row["provider_config_json"] else {}
+            ),
             is_default=bool(row["is_default"]),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
@@ -332,9 +347,10 @@ class SQLiteModelConfigRepository:
                     INSERT INTO model_configurations (
                         id, name, provider_type, runtime_mode, endpoint,
                         model_identifier, context_window, generation_params_json,
+                        secret_ref, capabilities_json, provider_config_json,
                         is_default, created_at, updated_at
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         config.id,
@@ -345,6 +361,9 @@ class SQLiteModelConfigRepository:
                         config.model_identifier,
                         config.context_window,
                         json.dumps(config.generation_params),
+                        config.secret_ref,
+                        json.dumps(config.capabilities.model_dump(mode="json")),
+                        json.dumps(config.provider_config),
                         int(config.is_default),
                         config.created_at,
                         config.updated_at,
@@ -389,6 +408,7 @@ class SQLiteModelConfigRepository:
                     UPDATE model_configurations
                     SET name = ?, provider_type = ?, runtime_mode = ?, endpoint = ?,
                         model_identifier = ?, context_window = ?, generation_params_json = ?,
+                        secret_ref = ?, capabilities_json = ?, provider_config_json = ?,
                         is_default = ?, updated_at = ?
                     WHERE id = ?
                     """,
@@ -400,6 +420,9 @@ class SQLiteModelConfigRepository:
                         config.model_identifier,
                         config.context_window,
                         json.dumps(config.generation_params),
+                        config.secret_ref,
+                        json.dumps(config.capabilities.model_dump(mode="json")),
+                        json.dumps(config.provider_config),
                         int(config.is_default),
                         config.updated_at,
                         config.id,
@@ -433,6 +456,7 @@ class SQLiteModelConfigRepository:
                     UPDATE model_configurations
                     SET name = ?, provider_type = ?, runtime_mode = ?, endpoint = ?,
                         model_identifier = ?, context_window = ?, generation_params_json = ?,
+                        secret_ref = ?, capabilities_json = ?, provider_config_json = ?,
                         is_default = ?, updated_at = ?
                     WHERE id = ?
                     """,
@@ -444,6 +468,9 @@ class SQLiteModelConfigRepository:
                         merged.model_identifier,
                         merged.context_window,
                         json.dumps(merged.generation_params),
+                        merged.secret_ref,
+                        json.dumps(merged.capabilities.model_dump(mode="json")),
+                        json.dumps(merged.provider_config),
                         int(merged.is_default),
                         merged.updated_at,
                         merged.id,
@@ -456,6 +483,63 @@ class SQLiteModelConfigRepository:
     def delete(self, config_id: str) -> bool:
         with self._db.session() as conn:
             cur = conn.execute("DELETE FROM model_configurations WHERE id = ?", (config_id,))
+            return cur.rowcount > 0
+
+
+class SQLiteAgentModelAssignmentRepository:
+    def __init__(self, db: DatabaseManager) -> None:
+        self._db = db
+
+    @staticmethod
+    def _row_to_entity(row: sqlite3.Row) -> AgentModelAssignment:
+        return AgentModelAssignment(
+            agent_name=AgentName(row["agent_name"]),
+            model_config_id=row["model_config_id"],
+            updated_at=row["updated_at"],
+        )
+
+    def list_all(self) -> list[AgentModelAssignment]:
+        with self._db.session() as conn:
+            rows = conn.execute(
+                "SELECT * FROM agent_model_assignments ORDER BY agent_name ASC"
+            ).fetchall()
+            return [self._row_to_entity(r) for r in rows]
+
+    def get(self, agent_name: AgentName) -> AgentModelAssignment | None:
+        with self._db.session() as conn:
+            row = conn.execute(
+                "SELECT * FROM agent_model_assignments WHERE agent_name = ?",
+                (agent_name.value,),
+            ).fetchone()
+            return self._row_to_entity(row) if row else None
+
+    def upsert(self, assignment: AgentModelAssignment) -> AgentModelAssignment:
+        try:
+            with self._db.session() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO agent_model_assignments (agent_name, model_config_id, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(agent_name) DO UPDATE SET
+                        model_config_id = excluded.model_config_id,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        assignment.agent_name.value,
+                        assignment.model_config_id,
+                        assignment.updated_at,
+                    ),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise translate_integrity_error(exc, "AgentModelAssignment") from exc
+        return assignment
+
+    def delete(self, agent_name: AgentName) -> bool:
+        with self._db.session() as conn:
+            cur = conn.execute(
+                "DELETE FROM agent_model_assignments WHERE agent_name = ?",
+                (agent_name.value,),
+            )
             return cur.rowcount > 0
 
 

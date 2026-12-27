@@ -28,7 +28,22 @@ class ProcessingStatus(StrEnum):
 
 class ProviderType(StrEnum):
     OLLAMA = "ollama"
+    LLAMACPP = "llamacpp"
+    LMSTUDIO = "lmstudio"
+    VLLM = "vllm"
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+    GEMINI = "gemini"
     OPENAI_COMPATIBLE = "openai_compatible"
+
+
+class ProviderErrorKind(StrEnum):
+    CONNECTION = "connection"
+    AUTHENTICATION = "authentication"
+    MODEL_NOT_FOUND = "model_not_found"
+    UNSUPPORTED_CAPABILITY = "unsupported_capability"
+    RATE_LIMIT = "rate_limit"
+    RESPONSE_ERROR = "response_error"
 
 
 class RuntimeMode(StrEnum):
