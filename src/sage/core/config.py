@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,8 +32,20 @@ class Settings(BaseSettings):
     default_context_window: int = Field(default=8192, gt=0)
 
     api_key: str | None = None
+    allow_unauthenticated_remote: bool = False
+    allowed_model_hosts: str = "localhost,127.0.0.1,::1,ollama"
     host: str = "127.0.0.1"
     port: int = 8000
+
+    def is_loopback_host(self) -> bool:
+        return self.host.strip().lower() in {"127.0.0.1", "localhost", "::1"}
+
+    def resolved_allowed_model_hosts(self) -> set[str]:
+        hosts = {h.strip().lower() for h in self.allowed_model_hosts.split(",") if h.strip()}
+        ollama_host = urlsplit(self.ollama_endpoint).hostname
+        if ollama_host:
+            hosts.add(ollama_host.lower())
+        return hosts
 
     @property
     def resolved_db_path(self) -> Path:

@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from sage import __version__
-from sage.api.v1 import clients, health, projects, sources, workspaces
+from sage.api.v1 import clients, health, models, projects, sources, workspaces
 from sage.core.config import Settings
 from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
 from sage.core.logging import configure_logging, get_logger
@@ -19,6 +19,8 @@ from sage.storage.sqlite.connection import DatabaseManager
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
+    if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
+        raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
     configure_logging(cfg.log_level)
     logger = get_logger("api")
 
@@ -56,4 +58,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(clients.router, prefix="/api/v1")
     app.include_router(projects.router, prefix="/api/v1")
     app.include_router(sources.router, prefix="/api/v1")
+    app.include_router(models.router, prefix="/api/v1")
     return app

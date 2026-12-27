@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from typing import Any
 
 from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
 from sage.domain.entities import (
@@ -409,6 +410,48 @@ class SQLiteModelConfigRepository:
         except sqlite3.IntegrityError as exc:
             raise _translate_integrity_error(exc, "ModelConfiguration") from exc
         return config
+
+    def patch(self, config_id: str, updates: dict[str, Any]) -> ModelConfiguration:
+        try:
+            with self._db.session() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute(
+                    "SELECT * FROM model_configurations WHERE id = ?", (config_id,)
+                ).fetchone()
+                if row is None:
+                    raise NotFoundError(f"ModelConfiguration not found: {config_id}")
+                existing = self._row_to_entity(row)
+                merged = existing.model_copy(update=updates)
+                if merged.is_default:
+                    conn.execute(
+                        "UPDATE model_configurations SET is_default = 0 "
+                        "WHERE is_default = 1 AND id != ?",
+                        (merged.id,),
+                    )
+                conn.execute(
+                    """
+                    UPDATE model_configurations
+                    SET name = ?, provider_type = ?, runtime_mode = ?, endpoint = ?,
+                        model_identifier = ?, context_window = ?, generation_params_json = ?,
+                        is_default = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        merged.name,
+                        merged.provider_type.value,
+                        merged.runtime_mode.value,
+                        merged.endpoint,
+                        merged.model_identifier,
+                        merged.context_window,
+                        json.dumps(merged.generation_params),
+                        int(merged.is_default),
+                        merged.updated_at,
+                        merged.id,
+                    ),
+                )
+                return merged
+        except sqlite3.IntegrityError as exc:
+            raise _translate_integrity_error(exc, "ModelConfiguration") from exc
 
     def delete(self, config_id: str) -> bool:
         with self._db.session() as conn:
