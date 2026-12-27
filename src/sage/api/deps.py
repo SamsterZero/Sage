@@ -1,0 +1,69 @@
+"""FastAPI dependency injection and optional API-key authentication."""
+
+from __future__ import annotations
+
+import secrets
+from typing import Annotated
+
+from fastapi import Depends, Header, HTTPException, Request, status
+
+from sage.core.config import Settings
+from sage.services.workspace_service import ClientService, ProjectService, WorkspaceService
+from sage.storage.filestore import FileStore
+from sage.storage.sqlite.connection import DatabaseManager
+from sage.storage.sqlite.repos import (
+    SQLiteClientRepository,
+    SQLiteProjectRepository,
+    SQLiteWorkspaceRepository,
+)
+
+
+def get_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def get_db(request: Request) -> DatabaseManager:
+    db: DatabaseManager = request.app.state.db
+    return db
+
+
+def get_filestore(request: Request) -> FileStore:
+    filestore: FileStore = request.app.state.filestore
+    return filestore
+
+
+def verify_api_key(
+    settings: Annotated[Settings, Depends(get_settings)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    """Enforce Bearer token auth when SAGE_API_KEY is configured."""
+    if not settings.api_key:
+        return
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing bearer token",
+        )
+    token = authorization.removeprefix("Bearer ").strip()
+    if not secrets.compare_digest(token, settings.api_key):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid API key",
+        )
+
+
+def get_workspace_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> WorkspaceService:
+    return WorkspaceService(SQLiteWorkspaceRepository(db))
+
+
+def get_client_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ClientService:
+    return ClientService(SQLiteClientRepository(db), SQLiteWorkspaceRepository(db))
+
+
+def get_project_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ProjectService:
+    return ProjectService(
+        SQLiteProjectRepository(db),
+        SQLiteWorkspaceRepository(db),
+        SQLiteClientRepository(db),
+    )

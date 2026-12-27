@@ -46,7 +46,8 @@ def seed_workspace_and_project(
             (client_id, workspace_id, "Client A", None, ts, ts),
         )
     conn.execute(
-        "INSERT INTO projects (id, workspace_id, client_id, name, description, status, created_at, updated_at) "
+        "INSERT INTO projects "
+        "(id, workspace_id, client_id, name, description, status, created_at, updated_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (project_id, workspace_id, client_id, "Project 1", None, "active", ts, ts),
     )
@@ -62,17 +63,21 @@ def seed_execution_and_artifact(
 ) -> None:
     ts = "2026-12-27T00:00:00Z"
     conn.execute(
-        "INSERT INTO analysis_runs (id, project_id, status, current_stage, auto_advance, created_at, updated_at) "
+        "INSERT INTO analysis_runs "
+        "(id, project_id, status, current_stage, auto_advance, created_at, updated_at) "
         "VALUES (?, ?, 'running', 'problem_analysis', 0, ?, ?)",
         (run_id, project_id, ts, ts),
     )
     conn.execute(
-        "INSERT INTO agent_executions (id, run_id, agent_name, stage, attempt, status, model_snapshot_json, started_at) "
+        "INSERT INTO agent_executions "
+        "(id, run_id, agent_name, stage, attempt, status, model_snapshot_json, started_at) "
         "VALUES (?, ?, 'problem_analyst', 'problem_analysis', 1, 'succeeded', '{}', ?)",
         (execution_id, run_id, ts),
     )
     conn.execute(
-        "INSERT INTO agent_artifacts (id, execution_id, artifact_type, version, parent_artifact_id, created_by, schema_version, content_json, status, created_at) "
+        "INSERT INTO agent_artifacts "
+        "(id, execution_id, artifact_type, version, parent_artifact_id, "
+        "created_by, schema_version, content_json, status, created_at) "
         "VALUES (?, ?, 'problem_brief', ?, NULL, 'agent', '1.0', '{}', 'pending_approval', ?)",
         (artifact_id, execution_id, version, ts),
     )
@@ -107,7 +112,9 @@ class TestInitialMigration(unittest.TestCase):
 
     def test_cross_workspace_client_rejected(self) -> None:
         ts = "2026-12-27T00:00:00Z"
-        seed_workspace_and_project(self.conn, workspace_id="ws-1", client_id="client-1", project_id="proj-1")
+        seed_workspace_and_project(
+            self.conn, workspace_id="ws-1", client_id="client-1", project_id="proj-1"
+        )
         self.conn.execute(
             "INSERT INTO workspaces (id, name, slug, is_personal, created_at, updated_at) "
             "VALUES ('ws-2', 'Other', 'other', 0, ?, ?)",
@@ -115,7 +122,8 @@ class TestInitialMigration(unittest.TestCase):
         )
         with self.assertRaises(sqlite3.IntegrityError):
             self.conn.execute(
-                "INSERT INTO projects (id, workspace_id, client_id, name, status, created_at, updated_at) "
+                "INSERT INTO projects "
+                "(id, workspace_id, client_id, name, status, created_at, updated_at) "
                 "VALUES ('proj-bad', 'ws-2', 'client-1', 'Bad', 'active', ?, ?)",
                 (ts, ts),
             )
@@ -135,7 +143,8 @@ class TestInitialMigration(unittest.TestCase):
         # Invalid source_type
         with self.assertRaises(sqlite3.IntegrityError):
             self.conn.execute(
-                "INSERT INTO sources (id, project_id, name, source_type, content_hash, processing_status, imported_at) "
+                "INSERT INTO sources "
+                "(id, project_id, name, source_type, content_hash, processing_status, imported_at) "
                 "VALUES ('src-bad', 'proj-1', 'bad.zip', 'zip', 'abc', 'pending', ?)",
                 (ts,),
             )
@@ -143,7 +152,8 @@ class TestInitialMigration(unittest.TestCase):
         # Invalid processing_status
         with self.assertRaises(sqlite3.IntegrityError):
             self.conn.execute(
-                "INSERT INTO sources (id, project_id, name, source_type, content_hash, processing_status, imported_at) "
+                "INSERT INTO sources "
+                "(id, project_id, name, source_type, content_hash, processing_status, imported_at) "
                 "VALUES ('src-bad2', 'proj-1', 'a.md', 'markdown', 'abc', 'unknown', ?)",
                 (ts,),
             )
@@ -151,16 +161,22 @@ class TestInitialMigration(unittest.TestCase):
         # Invalid provider_type
         with self.assertRaises(sqlite3.IntegrityError):
             self.conn.execute(
-                "INSERT INTO model_configurations (id, name, provider_type, runtime_mode, endpoint, model_identifier, context_window, is_default, created_at, updated_at) "
-                "VALUES ('mc-1', 'bad', 'bedrock', 'external', 'http://localhost', 'm', 4096, 0, ?, ?)",
+                "INSERT INTO model_configurations "
+                "(id, name, provider_type, runtime_mode, endpoint, "
+                "model_identifier, context_window, is_default, created_at, updated_at) "
+                "VALUES ('mc-1', 'bad', 'bedrock', 'external', 'http://localhost', "
+                "'m', 4096, 0, ?, ?)",
                 (ts, ts),
             )
 
         # Invalid runtime_mode
         with self.assertRaises(sqlite3.IntegrityError):
             self.conn.execute(
-                "INSERT INTO model_configurations (id, name, provider_type, runtime_mode, endpoint, model_identifier, context_window, is_default, created_at, updated_at) "
-                "VALUES ('mc-2', 'bad2', 'ollama', 'cloud', 'http://localhost', 'm', 4096, 0, ?, ?)",
+                "INSERT INTO model_configurations "
+                "(id, name, provider_type, runtime_mode, endpoint, "
+                "model_identifier, context_window, is_default, created_at, updated_at) "
+                "VALUES ('mc-2', 'bad2', 'ollama', 'cloud', 'http://localhost', "
+                "'m', 4096, 0, ?, ?)",
                 (ts, ts),
             )
 
@@ -168,14 +184,16 @@ class TestInitialMigration(unittest.TestCase):
         ts = "2026-12-27T00:00:00Z"
         seed_workspace_and_project(self.conn)
         self.conn.execute(
-            "INSERT INTO sources (id, project_id, name, source_type, content_hash, processing_status, imported_at) "
+            "INSERT INTO sources "
+            "(id, project_id, name, source_type, content_hash, processing_status, imported_at) "
             "VALUES ('src-1', 'proj-1', 'notes.md', 'markdown', 'hash-123', 'processed', ?)",
             (ts,),
         )
         # Duplicate content_hash in same project rejected
         with self.assertRaises(sqlite3.IntegrityError):
             self.conn.execute(
-                "INSERT INTO sources (id, project_id, name, source_type, content_hash, processing_status, imported_at) "
+                "INSERT INTO sources "
+                "(id, project_id, name, source_type, content_hash, processing_status, imported_at) "
                 "VALUES ('src-2', 'proj-1', 'dup.md', 'markdown', 'hash-123', 'processed', ?)",
                 (ts,),
             )
@@ -224,15 +242,21 @@ class TestInitialMigration(unittest.TestCase):
         # Duplicate (execution_id, artifact_type, version) rejected
         with self.assertRaises(sqlite3.IntegrityError):
             self.conn.execute(
-                "INSERT INTO agent_artifacts (id, execution_id, artifact_type, version, parent_artifact_id, created_by, schema_version, content_json, status, created_at) "
-                "VALUES ('art-dup', 'exec-1', 'problem_brief', 1, NULL, 'user', '1.0', '{}', 'draft', ?)",
+                "INSERT INTO agent_artifacts "
+                "(id, execution_id, artifact_type, version, parent_artifact_id, "
+                "created_by, schema_version, content_json, status, created_at) "
+                "VALUES ('art-dup', 'exec-1', 'problem_brief', 1, NULL, "
+                "'user', '1.0', '{}', 'draft', ?)",
                 (ts,),
             )
 
         # User revision with version = 2 and parent_artifact_id = 'art-1' succeeds
         self.conn.execute(
-            "INSERT INTO agent_artifacts (id, execution_id, artifact_type, version, parent_artifact_id, created_by, schema_version, content_json, status, created_at) "
-            "VALUES ('art-2', 'exec-1', 'problem_brief', 2, 'art-1', 'user', '1.0', '{}', 'pending_approval', ?)",
+            "INSERT INTO agent_artifacts "
+            "(id, execution_id, artifact_type, version, parent_artifact_id, "
+            "created_by, schema_version, content_json, status, created_at) "
+            "VALUES ('art-2', 'exec-1', 'problem_brief', 2, 'art-1', "
+            "'user', '1.0', '{}', 'pending_approval', ?)",
             (ts,),
         )
 
