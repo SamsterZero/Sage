@@ -75,6 +75,13 @@ class SourceChunk(BaseModel):
     token_estimate: int = Field(default=0, ge=0)
 
 
+class SourceSearchHit(BaseModel):
+    chunk: SourceChunk
+    source_name: str
+    source_type: SourceType
+    rank: float
+
+
 class ModelConfiguration(BaseModel):
     id: str
     name: str
