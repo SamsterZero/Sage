@@ -1,19 +1,17 @@
 <script lang="ts">
 	import '../app.css';
 	import {
-		Bot,
 		Briefcase,
 		Cpu,
-		FileText,
 		FolderKanban,
-		GitBranch,
 		Layers,
 		LayoutDashboard,
-		ListChecks,
+		PlusCircle,
 		RefreshCw,
 		Settings,
 		Sparkles,
-		Users
+		Users,
+		Workflow
 	} from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { Toaster } from 'svelte-sonner';
@@ -23,15 +21,16 @@
 
 	let { children } = $props();
 
-	const navItems = [
+	const primaryNav = [
 		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
+		{ href: '/new', label: 'New Problem', icon: PlusCircle },
+		{ href: '/workspace', label: 'Problem Workspace', icon: Workflow },
+		{ href: '/projects', label: 'Projects', icon: FolderKanban }
+	];
+
+	const adminNav = [
 		{ href: '/workspaces', label: 'Workspaces', icon: Layers },
 		{ href: '/clients', label: 'Clients', icon: Users },
-		{ href: '/projects', label: 'Projects', icon: FolderKanban },
-		{ href: '/sources', label: 'Sources', icon: FileText },
-		{ href: '/analysis', label: 'Analysis', icon: Bot },
-		{ href: '/solution-design', label: 'Solution Design', icon: GitBranch },
-		{ href: '/implementation-plan', label: 'Implementation Plan', icon: ListChecks },
 		{ href: '/models', label: 'Model Settings', icon: Cpu },
 		{ href: '/settings', label: 'Application Settings', icon: Settings }
 	];
@@ -50,9 +49,21 @@
 	<aside class="sidebar">
 		<div class="brand">
 			<Sparkles class="h-5 w-5 text-teal-400" />
-			<span><span class="text-teal-400">SAGE</span> Workspace</span>
+			<span><span class="text-teal-400">SAGE</span> Solver</span>
 		</div>
-		{#each navItems as item (item.href)}
+
+		{#each primaryNav as item (item.href)}
+			<a href={item.href} class={['nav-link', page.url.pathname === item.href && 'active']}>
+				<item.icon class="h-4 w-4 shrink-0" />
+				<span>{item.label}</span>
+			</a>
+		{/each}
+
+		<div class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+			Administration
+		</div>
+
+		{#each adminNav as item (item.href)}
 			<a href={item.href} class={['nav-link', page.url.pathname === item.href && 'active']}>
 				<item.icon class="h-4 w-4 shrink-0" />
 				<span>{item.label}</span>
@@ -78,13 +89,13 @@
 
 				<label style="flex-direction: row; align-items: center; gap: 0.45rem;">
 					<FolderKanban class="h-4 w-4 text-slate-400" />
-					<span>Project</span>
+					<span>Problem</span>
 					<select
 						value={appStore.activeProject?.id ?? ''}
 						onchange={(e) => appStore.selectProject((e.currentTarget as HTMLSelectElement).value)}
 					>
 						{#if appStore.projects.length === 0}
-							<option value="">No projects</option>
+							<option value="">No problems yet</option>
 						{:else}
 							{#each appStore.projects as p (p.id)}
 								<option value={p.id}>{p.name}</option>
@@ -93,10 +104,18 @@
 					</select>
 				</label>
 			</div>
-			<Button variant="secondary" size="sm" onclick={() => appStore.refreshContext()}>
-				<RefreshCw class="h-3.5 w-3.5" />
-				Refresh
-			</Button>
+			<div class="row">
+				<a href="/new">
+					<Button size="sm">
+						<PlusCircle class="h-3.5 w-3.5" />
+						New Problem
+					</Button>
+				</a>
+				<Button variant="secondary" size="sm" onclick={() => appStore.refreshContext()}>
+					<RefreshCw class="h-3.5 w-3.5" />
+					Refresh
+				</Button>
+			</div>
 		</header>
 
 		<main class="content">

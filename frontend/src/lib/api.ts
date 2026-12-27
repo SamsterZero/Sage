@@ -9,6 +9,7 @@ import type {
 	HealthStatus,
 	ModelConfiguration,
 	ModelHealth,
+	ProblemCreateResponse,
 	Project,
 	ProjectStatus,
 	RuntimeMode,
@@ -67,6 +68,33 @@ export function createSageClient(config: ClientConfig) {
 
 	return {
 		health: () => request<HealthStatus>('/api/v1/health'),
+
+		createProblem: (input: {
+			title?: string;
+			description?: string;
+			files?: File[];
+			workspace_id?: string;
+			client_id?: string;
+			model_config_id?: string;
+			auto_advance?: boolean;
+			start_analysis?: boolean;
+		}) => {
+			const form = new FormData();
+			if (input.title?.trim()) form.append('title', input.title.trim());
+			if (input.description?.trim()) form.append('description', input.description.trim());
+			if (input.workspace_id) form.append('workspace_id', input.workspace_id);
+			if (input.client_id) form.append('client_id', input.client_id);
+			if (input.model_config_id) form.append('model_config_id', input.model_config_id);
+			form.append('auto_advance', String(input.auto_advance ?? false));
+			form.append('start_analysis', String(input.start_analysis ?? true));
+			for (const file of input.files ?? []) {
+				form.append('files', file);
+			}
+			return request<ProblemCreateResponse>('/api/v1/problems', {
+				method: 'POST',
+				body: form
+			});
+		},
 
 		listWorkspaces: () => request<Workspace[]>('/api/v1/workspaces'),
 		createWorkspace: (body: { name: string; slug?: string; is_personal?: boolean }) =>

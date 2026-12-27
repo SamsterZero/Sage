@@ -5,9 +5,10 @@ All notable changes to SAGE are documented in this file.
 ## Unreleased
 
 ### Phase 6 — Web Interface (SvelteKit + TypeScript + Bun)
-- Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun, Tailwind CSS v4, shadcn-svelte primitives (`Button`, `Badge`, `Card`, `Dialog`, `Sheet`), `@lucide/svelte` icons, `zod` schema validation, `svelte-sonner` toasts, and `ui-ux-pro-max` Teal/slate design tokens covering Dashboard, Workspaces, Clients, Projects, Sources, Analysis, Solution Design, Implementation Plan, Model Settings, and Application Settings.
-- Refactored creation, ingestion, and chunk-inspection workflows into contextual dialogs and slide-over drawers so users primarily interact with projects, evidence, agent outputs, and decisions.
-- Added artifact version selector, field-level JSON diff viewer, inline revision editor, source reference viewer, and human approval gate controls.
+- Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun, Tailwind CSS v4, shadcn-svelte primitives (`Button`, `Badge`, `Card`, `Dialog`, `Sheet`), `@lucide/svelte` icons, `zod` schema validation, `svelte-sonner` toasts, and `ui-ux-pro-max` Teal/slate design tokens.
+- Added problem-first intake (`POST /api/v1/problems` via `ProblemService` and `/new`) that automatically resolves or creates a `Personal` workspace, creates the project, ingests manual descriptions and multi-file uploads (PDF, DOCX, Markdown, JSON, Plain Text) with duplicate/error reporting, and queues analysis without manual setup friction.
+- Built the central 3-stage Problem Workspace (`/workspace`) uniting `Problem Analysis -> Solution Design -> Implementation Plan`, artifact review/comparison/export, human approval gates, and a slide-over Evidence Drawer with FTS5 search and drag-and-drop upload, while moving Workspaces, Clients, and Settings into secondary navigation.
+- Added artifact version selector, field-level JSON diff viewer, inline revision editor, and source reference viewer.
 - Added Biome 2.x (`lint`, `format`, `format:check`) to `frontend/` and `.github/workflows/ci.yaml`.
 - Added configurable `SAGE_CORS_ORIGINS` middleware and `frontend-checks` CI job.
 - Added `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, GitHub templates, `CODEOWNERS`, Dependabot, and `docs/wiki/` guides.

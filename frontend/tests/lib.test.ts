@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { ApiError, createSageClient } from '../src/lib/api';
 import { computeJsonDiff, statusBadgeClass } from '../src/lib/diff';
-import { manualSourceSchema, modelCreateSchema, workspaceCreateSchema } from '../src/lib/schemas';
+import {
+	manualSourceSchema,
+	modelCreateSchema,
+	problemIntakeSchema,
+	workspaceCreateSchema
+} from '../src/lib/schemas';
 
 describe('diff helpers', () => {
 	test('computeJsonDiff detects added, removed, and changed fields', () => {
@@ -43,6 +48,66 @@ describe('createSageClient', () => {
 			globalThis.fetch = originalFetch;
 		}
 	});
+
+	test('createProblem submits multipart FormData to /api/v1/problems', async () => {
+		const originalFetch = globalThis.fetch;
+		try {
+			globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+				expect(String(url)).toBe('http://127.0.0.1:8000/api/v1/problems');
+				expect(init?.method).toBe('POST');
+				expect(init?.body).toBeInstanceOf(FormData);
+				const form = init?.body as FormData;
+				expect(form.get('title')).toBe('Billing Bottleneck');
+				expect(form.get('description')).toBe('Manual invoice entry takes 6h/week');
+				expect(form.get('start_analysis')).toBe('true');
+				expect(form.get('auto_advance')).toBe('false');
+				expect(form.getAll('files').length).toBe(1);
+
+				return new Response(
+					JSON.stringify({
+						workspace: { id: 'ws-1', name: 'Personal', slug: 'personal', is_personal: true },
+						project: {
+							id: 'proj-1',
+							workspace_id: 'ws-1',
+							client_id: null,
+							name: 'Billing Bottleneck',
+							description: null,
+							status: 'active'
+						},
+						sources: [],
+						file_outcomes: [{ filename: 'notes.md', status: 'ingested', source_id: 'src-1' }],
+						run: {
+							id: 'run-1',
+							project_id: 'proj-1',
+							status: 'queued',
+							current_stage: 'problem_analyst',
+							auto_advance: false,
+							error_message: null,
+							started_at: null,
+							completed_at: null,
+							created_at: '2026-01-01T00:00:00Z'
+						}
+					}),
+					{
+						status: 201,
+						headers: { 'Content-Type': 'application/json' }
+					}
+				);
+			}) as typeof fetch;
+
+			const client = createSageClient({ baseUrl: 'http://127.0.0.1:8000' });
+			const file = new File(['# Notes'], 'notes.md', { type: 'text/markdown' });
+			const res = await client.createProblem({
+				title: ' Billing Bottleneck ',
+				description: ' Manual invoice entry takes 6h/week ',
+				files: [file]
+			});
+			expect(res.project.id).toBe('proj-1');
+			expect(res.run?.id).toBe('run-1');
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
 });
 
 describe('zod schemas', () => {
@@ -62,5 +127,18 @@ describe('zod schemas', () => {
 				is_default: true
 			}).success
 		).toBe(false);
+	});
+
+	test('validates problemIntakeSchema', () => {
+		expect(
+			problemIntakeSchema.safeParse({ title: 'Empty', description: '   ', fileCount: 0 }).success
+		).toBe(false);
+		expect(
+			problemIntakeSchema.safeParse({ title: '', description: 'Manual triage', fileCount: 0 })
+				.success
+		).toBe(true);
+		expect(
+			problemIntakeSchema.safeParse({ title: '', description: '', fileCount: 2 }).success
+		).toBe(true);
 	});
 });

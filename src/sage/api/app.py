@@ -10,7 +10,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from sage import __version__
-from sage.api.v1 import analyses, artifacts, clients, health, models, projects, sources, workspaces
+from sage.api.v1 import (
+    analyses,
+    artifacts,
+    clients,
+    health,
+    models,
+    problems,
+    projects,
+    sources,
+    workspaces,
+)
 from sage.core.config import Settings
 from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
 from sage.core.logging import configure_logging, get_logger
@@ -74,4 +84,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(models.router, prefix="/api/v1")
     app.include_router(analyses.router, prefix="/api/v1")
     app.include_router(artifacts.router, prefix="/api/v1")
+    app.include_router(problems.router, prefix="/api/v1")
     return app

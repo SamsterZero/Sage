@@ -157,3 +157,18 @@ export interface HealthStatus {
 	database: string;
 	foreign_keys: boolean;
 }
+
+export interface FileOutcome {
+	filename: string;
+	status: 'ingested' | 'duplicate' | 'error';
+	source: Source | null;
+	detail: string | null;
+}
+
+export interface ProblemCreateResponse {
+	workspace: Workspace;
+	project: Project;
+	sources: Source[];
+	file_outcomes: FileOutcome[];
+	run: AnalysisRun | null;
+}

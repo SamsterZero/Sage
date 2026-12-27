@@ -4,11 +4,11 @@
 
 ```mermaid
 flowchart LR
-    S1["1. Select Workspace & Project"]
-    S2["2. Ingest Sources / MOM Transcripts"]
-    S3["3. Problem Analyst -> Approval"]
-    S4["4. Solution Architect -> Approval"]
-    S5["5. Implementation Planner -> Export"]
+    S1["1. New Problem (/new): Description + Multi-File Upload"]
+    S2["2. Automatic Personal Workspace & Project Creation"]
+    S3["3. Problem Analyst -> Approval (/workspace)"]
+    S4["4. Solution Architect -> Approval (/workspace)"]
+    S5["5. Implementation Planner -> Export (/workspace)"]
 
     S1 --> S2 --> S3 --> S4 --> S5
 ```
@@ -22,6 +22,6 @@ flowchart LR
 
 ## Using the Application
 
-- **Workspaces & Clients:** SAGE seeds a `Personal` workspace automatically. Create additional workspaces and clients for freelance engagements.
-- **Sources:** Enter manual problem descriptions or upload `.json` (MOM), `.md`, `.pdf`, or `.docx` files. Use FTS5 search to verify extracted chunks.
-- **Human Review:** After each agent stage completes, inspect the generated artifact, view source references, edit a revision if needed, answer clarification questions, and click **Approve & Continue** (or **Request Revision** / **Reject**).
+- **New Problem (`/new`):** Describe a problem and/or drag and drop `.pdf`, `.docx`, `.md`, `.json`, or `.txt` files. SAGE automatically resolves or creates a `Personal` workspace, creates the project, ingests the evidence, and queues the Problem Analyst.
+- **Problem Workspace (`/workspace`):** Track the 3-stage pipeline (`Problem Analysis -> Solution Design -> Implementation Plan`), inspect generated artifacts, compare solution alternatives, search or add evidence in the Evidence Drawer, and approve or request revisions at each human gate.
+- **Administration:** Workspaces, Clients, Model Settings, and Application Settings are available in secondary navigation for optional organization and runtime tuning.

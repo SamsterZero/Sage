@@ -50,3 +50,13 @@ export const apiSettingsSchema = z.object({
 		}),
 	apiKey: z.string().trim()
 });
+
+export const problemIntakeSchema = z
+	.object({
+		title: z.string().trim().max(160).optional(),
+		description: z.string().trim().optional(),
+		fileCount: z.number().int().min(0)
+	})
+	.refine((val) => Boolean(val.description?.trim()) || val.fileCount > 0, {
+		message: 'Provide a problem description or upload at least one document'
+	});

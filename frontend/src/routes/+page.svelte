@@ -4,9 +4,10 @@
 		Bot,
 		FileText,
 		FolderKanban,
-		Layers,
-		LayoutDashboard
+		LayoutDashboard,
+		PlusCircle
 	} from '@lucide/svelte';
+	import { goto } from '$app/navigation';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
@@ -40,52 +41,80 @@
 		}
 	}
 
+	async function openProblem(projectId: string) {
+		appStore.selectProject(projectId);
+		await goto('/workspace');
+	}
+
 	function badgeVariant(status: string): 'default' | 'ok' | 'warn' | 'danger' {
 		const cls = statusBadgeClass(status);
 		return cls === 'ok' || cls === 'warn' || cls === 'danger' ? cls : 'default';
 	}
 </script>
 
-<h1>
-	<LayoutDashboard class="h-6 w-6 text-sky-400" />
-	Dashboard
-</h1>
+<div class="row" style="justify-content: space-between;">
+	<h1>
+		<LayoutDashboard class="h-6 w-6 text-teal-400" />
+		Dashboard
+	</h1>
+	<a href="/new">
+		<Button>
+			<PlusCircle class="h-4 w-4" />
+			New Problem
+		</Button>
+	</a>
+</div>
 
 {#if error}
 	<div class="error-banner">{error}</div>
 {/if}
 
+<Card class="row justify-between border-teal-500/30 bg-teal-500/10">
+	<div>
+		<h2 style="margin-bottom: 0.25rem;">Bring a problem and evidence. SAGE helps design the solution.</h2>
+		<p class="muted" style="margin: 0;">
+			Start with a problem description or documents — no manual workspace or project setup required.
+		</p>
+	</div>
+	<a href="/new">
+		<Button>
+			<PlusCircle class="h-4 w-4" />
+			Start a New Problem
+		</Button>
+	</a>
+</Card>
+
 <div class="grid-3">
 	<Card>
 		<div class="row muted">
-			<Layers class="h-4 w-4 text-sky-400" />
-			<span>Active Workspace</span>
+			<FolderKanban class="h-4 w-4 text-teal-400" />
+			<span>Current Problem</span>
 		</div>
-		<h2 style="margin-top: 0.4rem;">{appStore.activeWorkspace?.name ?? 'None'}</h2>
-		<a class="row muted" href="/workspaces">
-			<span>Manage workspaces</span>
+		<h2 style="margin-top: 0.4rem;">{appStore.activeProject?.name ?? 'None selected'}</h2>
+		<a class="row muted" href="/workspace">
+			<span>Open Problem Workspace</span>
 			<ArrowRight class="h-3.5 w-3.5" />
 		</a>
 	</Card>
 	<Card>
 		<div class="row muted">
-			<FolderKanban class="h-4 w-4 text-sky-400" />
-			<span>Active Project</span>
-		</div>
-		<h2 style="margin-top: 0.4rem;">{appStore.activeProject?.name ?? 'None'}</h2>
-		<a class="row muted" href="/projects">
-			<span>Manage projects</span>
-			<ArrowRight class="h-3.5 w-3.5" />
-		</a>
-	</Card>
-	<Card>
-		<div class="row muted">
-			<FileText class="h-4 w-4 text-sky-400" />
-			<span>Ingested Sources</span>
+			<FileText class="h-4 w-4 text-teal-400" />
+			<span>Evidence Sources</span>
 		</div>
 		<h2 style="margin-top: 0.4rem;">{sources.length}</h2>
-		<a class="row muted" href="/sources">
-			<span>Add or search sources</span>
+		<a class="row muted" href="/workspace">
+			<span>View or add evidence</span>
+			<ArrowRight class="h-3.5 w-3.5" />
+		</a>
+	</Card>
+	<Card>
+		<div class="row muted">
+			<Bot class="h-4 w-4 text-teal-400" />
+			<span>Analysis Runs</span>
+		</div>
+		<h2 style="margin-top: 0.4rem;">{runs.length}</h2>
+		<a class="row muted" href="/workspace">
+			<span>Review stages & approvals</span>
 			<ArrowRight class="h-3.5 w-3.5" />
 		</a>
 	</Card>
@@ -93,36 +122,36 @@
 
 <Card class="stack">
 	<div class="row" style="justify-content: space-between;">
-		<h2 class="row">
-			<Bot class="h-5 w-5 text-sky-400" />
-			Recent Analysis Runs
-		</h2>
-		<a href="/analysis">
-			<Button size="sm">
-				Open Analysis
-				<ArrowRight class="h-3.5 w-3.5" />
-			</Button>
-		</a>
+		<h2>Recent Problems</h2>
+		<a class="muted" href="/projects">Manage all →</a>
 	</div>
-	{#if runs.length === 0}
-		<p class="muted">No analysis runs yet for this project.</p>
+	{#if appStore.projects.length === 0}
+		<p class="muted">No problems yet. Click "Start a New Problem" above to begin.</p>
 	{:else}
 		<table>
 			<thead>
 				<tr>
-					<th>Run ID</th>
-					<th>Stage</th>
+					<th>Problem</th>
 					<th>Status</th>
-					<th>Updated</th>
+					<th></th>
 				</tr>
 			</thead>
 			<tbody>
-				{#each runs as r (r.id)}
+				{#each appStore.projects as p (p.id)}
 					<tr>
-						<td><code>{r.id.slice(0, 8)}</code></td>
-						<td>{r.current_stage}</td>
-						<td><Badge variant={badgeVariant(r.status)}>{r.status}</Badge></td>
-						<td class="muted">{r.updated_at}</td>
+						<td>
+							<strong>{p.name}</strong>
+							{#if p.description}
+								<div class="muted">{p.description}</div>
+							{/if}
+						</td>
+						<td><Badge variant={badgeVariant(p.status)}>{p.status}</Badge></td>
+						<td>
+							<Button variant="secondary" size="sm" onclick={() => openProblem(p.id)}>
+								Open Workspace
+								<ArrowRight class="h-3.5 w-3.5" />
+							</Button>
+						</td>
 					</tr>
 				{/each}
 			</tbody>
