@@ -25,8 +25,8 @@ from sage.api.v1 import (
 from sage.core.config import Settings
 from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
 from sage.core.logging import configure_logging, get_logger
+from sage.storage.factory import create_database_manager
 from sage.storage.filestore import FileStore
-from sage.storage.sqlite.connection import DatabaseManager
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -41,14 +41,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         cfg.ensure_directories()
-        db = DatabaseManager(cfg.resolved_db_path)
+        db = create_database_manager(cfg)
         applied = db.migrate()
         db.seed_defaults(cfg)
         app.state.settings = cfg
         app.state.db = db
         app.state.filestore = FileStore(cfg.resolved_files_dir, cfg.resolved_artifacts_dir)
         logger.info("SAGE API initialized", extra={"extra_data": {"applied_migrations": applied}})
-        yield
+        try:
+            yield
+        finally:
+            db.close()
 
     app = FastAPI(title="SAGE API", version=__version__, lifespan=lifespan)
 

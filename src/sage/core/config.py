@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     data_dir: Path = Path("./data")
-    db_path: Path | None = None
+    database_url: str = "postgresql://sage:sage@127.0.0.1:5432/sage"
     files_dir: Path | None = None
     artifacts_dir: Path | None = None
 
@@ -58,10 +58,6 @@ class Settings(BaseSettings):
         return hosts
 
     @property
-    def resolved_db_path(self) -> Path:
-        return self.db_path or (self.data_dir / "sage.db")
-
-    @property
     def resolved_files_dir(self) -> Path:
         return self.files_dir or (self.data_dir / "files")
 
@@ -72,6 +68,5 @@ class Settings(BaseSettings):
     def ensure_directories(self) -> None:
         """Create persistent storage directories if they do not exist."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.resolved_db_path.parent.mkdir(parents=True, exist_ok=True)
         self.resolved_files_dir.mkdir(parents=True, exist_ok=True)
         self.resolved_artifacts_dir.mkdir(parents=True, exist_ok=True)

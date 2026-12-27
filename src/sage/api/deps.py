@@ -16,24 +16,8 @@ from sage.services.model_service import ModelService
 from sage.services.problem_service import ProblemService
 from sage.services.source_service import SourceService
 from sage.services.workspace_service import ClientService, ProjectService, WorkspaceService
+from sage.storage.factory import DatabaseBackend, RepositoryBundle, create_repositories
 from sage.storage.filestore import FileStore
-from sage.storage.sqlite.connection import DatabaseManager
-from sage.storage.sqlite.repos import (
-    SQLiteAgentModelAssignmentRepository,
-    SQLiteClientRepository,
-    SQLiteIntegrationConfigRepository,
-    SQLiteModelConfigRepository,
-    SQLiteProjectRepository,
-    SQLiteSourceRepository,
-    SQLiteWorkspaceRepository,
-)
-from sage.storage.sqlite.workflow_repos import (
-    SQLiteAgentArtifactRepository,
-    SQLiteAgentExecutionRepository,
-    SQLiteAnalysisRunRepository,
-    SQLiteApprovalRepository,
-    SQLiteDecisionRepository,
-)
 
 
 def get_settings(request: Request) -> Settings:
@@ -41,9 +25,13 @@ def get_settings(request: Request) -> Settings:
     return settings
 
 
-def get_db(request: Request) -> DatabaseManager:
-    db: DatabaseManager = request.app.state.db
+def get_db(request: Request) -> DatabaseBackend:
+    db: DatabaseBackend = request.app.state.db
     return db
+
+
+def get_repos(db: Annotated[DatabaseBackend, Depends(get_db)]) -> RepositoryBundle:
+    return create_repositories(db)
 
 
 def get_filestore(request: Request) -> FileStore:
@@ -71,92 +59,85 @@ def verify_api_key(
         )
 
 
-def get_workspace_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> WorkspaceService:
+def get_workspace_service(
+    repos: Annotated[RepositoryBundle, Depends(get_repos)],
+) -> WorkspaceService:
     return WorkspaceService(
-        SQLiteWorkspaceRepository(db),
-        integrations=SQLiteIntegrationConfigRepository(db),
+        repos.workspaces,
+        integrations=repos.integrations,
         secrets=SecretResolver(),
     )
 
 
-def get_client_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ClientService:
-    return ClientService(SQLiteClientRepository(db), SQLiteWorkspaceRepository(db))
+def get_client_service(repos: Annotated[RepositoryBundle, Depends(get_repos)]) -> ClientService:
+    return ClientService(repos.clients, repos.workspaces)
 
 
-def get_project_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ProjectService:
-    return ProjectService(
-        SQLiteProjectRepository(db),
-        SQLiteWorkspaceRepository(db),
-        SQLiteClientRepository(db),
-    )
+def get_project_service(repos: Annotated[RepositoryBundle, Depends(get_repos)]) -> ProjectService:
+    return ProjectService(repos.projects, repos.workspaces, repos.clients)
 
 
 def get_source_service(
-    db: Annotated[DatabaseManager, Depends(get_db)],
+    repos: Annotated[RepositoryBundle, Depends(get_repos)],
     filestore: Annotated[FileStore, Depends(get_filestore)],
 ) -> SourceService:
-    return SourceService(
-        SQLiteSourceRepository(db),
-        SQLiteProjectRepository(db),
-        filestore,
-    )
+    return SourceService(repos.sources, repos.projects, filestore)
 
 
 def get_model_service(
-    db: Annotated[DatabaseManager, Depends(get_db)],
+    repos: Annotated[RepositoryBundle, Depends(get_repos)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ModelService:
     return ModelService(
-        SQLiteModelConfigRepository(db),
+        repos.models,
         allowed_hosts=settings.resolved_allowed_model_hosts(),
-        assignments_repo=SQLiteAgentModelAssignmentRepository(db),
+        assignments_repo=repos.assignments,
     )
 
 
-def get_analysis_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> AnalysisService:
+def get_analysis_service(
+    repos: Annotated[RepositoryBundle, Depends(get_repos)],
+) -> AnalysisService:
     return AnalysisService(
-        projects=SQLiteProjectRepository(db),
-        models=SQLiteModelConfigRepository(db),
-        runs=SQLiteAnalysisRunRepository(db),
-        executions=SQLiteAgentExecutionRepository(db),
-        artifacts=SQLiteAgentArtifactRepository(db),
-        approvals=SQLiteApprovalRepository(db),
-        decisions=SQLiteDecisionRepository(db),
+        projects=repos.projects,
+        models=repos.models,
+        runs=repos.runs,
+        executions=repos.executions,
+        artifacts=repos.artifacts,
+        approvals=repos.approvals,
+        decisions=repos.decisions,
     )
 
 
 def get_problem_service(
-    db: Annotated[DatabaseManager, Depends(get_db)],
+    repos: Annotated[RepositoryBundle, Depends(get_repos)],
     filestore: Annotated[FileStore, Depends(get_filestore)],
 ) -> ProblemService:
-    ws_repo = SQLiteWorkspaceRepository(db)
-    client_repo = SQLiteClientRepository(db)
-    proj_repo = SQLiteProjectRepository(db)
     return ProblemService(
-        workspaces=WorkspaceService(ws_repo),
-        projects=ProjectService(proj_repo, ws_repo, client_repo),
-        sources=SourceService(SQLiteSourceRepository(db), proj_repo, filestore),
-        analyses=get_analysis_service(db),
+        workspaces=WorkspaceService(repos.workspaces),
+        projects=ProjectService(repos.projects, repos.workspaces, repos.clients),
+        sources=SourceService(repos.sources, repos.projects, filestore),
+        analyses=get_analysis_service(repos),
     )
 
 
-def get_export_service(db: Annotated[DatabaseManager, Depends(get_db)]) -> ExportService:
+def get_export_service(repos: Annotated[RepositoryBundle, Depends(get_repos)]) -> ExportService:
     return ExportService(
-        projects=SQLiteProjectRepository(db),
-        runs=SQLiteAnalysisRunRepository(db),
-        executions=SQLiteAgentExecutionRepository(db),
-        artifacts=SQLiteAgentArtifactRepository(db),
+        projects=repos.projects,
+        runs=repos.runs,
+        executions=repos.executions,
+        artifacts=repos.artifacts,
     )
 
 
 def get_integration_service(
-    db: Annotated[DatabaseManager, Depends(get_db)],
+    repos: Annotated[RepositoryBundle, Depends(get_repos)],
     filestore: Annotated[FileStore, Depends(get_filestore)],
 ) -> IntegrationService:
     return IntegrationService(
-        repo=SQLiteIntegrationConfigRepository(db),
-        workspaces=SQLiteWorkspaceRepository(db),
-        projects=SQLiteProjectRepository(db),
-        sources=get_source_service(db, filestore),
-        analyses=get_analysis_service(db),
+        repo=repos.integrations,
+        workspaces=repos.workspaces,
+        projects=repos.projects,
+        sources=SourceService(repos.sources, repos.projects, filestore),
+        analyses=get_analysis_service(repos),
     )

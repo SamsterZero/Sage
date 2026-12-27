@@ -16,19 +16,7 @@ from sage.harness.context import ContextBuilder
 from sage.harness.runner import HarnessRunner
 from sage.providers.base import ModelProvider
 from sage.providers.registry import create_provider
-from sage.storage.sqlite.connection import DatabaseManager
-from sage.storage.sqlite.repos import (
-    SQLiteAgentModelAssignmentRepository,
-    SQLiteModelConfigRepository,
-    SQLiteProjectRepository,
-    SQLiteSourceRepository,
-)
-from sage.storage.sqlite.workflow_repos import (
-    SQLiteAgentArtifactRepository,
-    SQLiteAgentExecutionRepository,
-    SQLiteAnalysisRunRepository,
-    SQLiteApprovalRepository,
-)
+from sage.storage.factory import DatabaseBackend, create_database_manager, create_repositories
 
 _logger = get_logger("worker")
 
@@ -40,7 +28,7 @@ class SageWorker:
 
     def __init__(
         self,
-        db: DatabaseManager,
+        db: DatabaseBackend,
         agents: dict[AnalysisStage, BaseAgent],
         provider_factory: ProviderFactory | None = None,
         max_attempts: int = 3,
@@ -49,14 +37,15 @@ class SageWorker:
         self._agents = agents
         self._provider_factory = provider_factory or create_provider
 
-        self._runs = SQLiteAnalysisRunRepository(db)
-        self._executions = SQLiteAgentExecutionRepository(db)
-        self._artifacts = SQLiteAgentArtifactRepository(db)
-        self._approvals = SQLiteApprovalRepository(db)
-        self._models = SQLiteModelConfigRepository(db)
-        self._assignments = SQLiteAgentModelAssignmentRepository(db)
-        self._projects = SQLiteProjectRepository(db)
-        self._sources = SQLiteSourceRepository(db)
+        repos = create_repositories(db)
+        self._runs = repos.runs
+        self._executions = repos.executions
+        self._artifacts = repos.artifacts
+        self._approvals = repos.approvals
+        self._models = repos.models
+        self._assignments = repos.assignments
+        self._projects = repos.projects
+        self._sources = repos.sources
 
         self._context_builder = ContextBuilder(
             self._projects, self._sources, self._artifacts, self._approvals
@@ -149,7 +138,7 @@ def main() -> None:
     cfg = Settings()
     cfg.ensure_directories()
     configure_logging(cfg.resolved_log_level(), env=cfg.env)
-    db = DatabaseManager(cfg.resolved_db_path)
+    db = create_database_manager(cfg)
     db.migrate()
     db.seed_defaults(cfg)
 
