@@ -1,0 +1,91 @@
+services:
+  sage-api:
+    build:
+      context: ..
+      dockerfile: deploy/Containerfile.api
+    container_name: sage-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      SAGE_ENV: ${SAGE_ENV:-production}
+      SAGE_LOG_LEVEL: ${SAGE_LOG_LEVEL:-ERROR}
+      SAGE_DATA_DIR: /data
+      SAGE_HOST: 0.0.0.0
+      SAGE_PORT: 8000
+      SAGE_API_KEY: ${SAGE_API_KEY:-}
+      SAGE_ALLOW_UNAUTHENTICATED_REMOTE: ${SAGE_ALLOW_UNAUTHENTICATED_REMOTE:-false}
+      SAGE_ALLOWED_MODEL_HOSTS: ${SAGE_ALLOWED_MODEL_HOSTS:-localhost,127.0.0.1,::1,ollama,host.containers.internal,host.docker.internal}
+      SAGE_CORS_ORIGINS: ${SAGE_CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      SAGE_OLLAMA_ENDPOINT: ${SAGE_OLLAMA_ENDPOINT:-http://host.containers.internal:11434}
+      SAGE_DEFAULT_MODEL: ${SAGE_DEFAULT_MODEL:-qwen3:4b}
+      SAGE_DEFAULT_CONTEXT_WINDOW: ${SAGE_DEFAULT_CONTEXT_WINDOW:-8192}
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+    volumes:
+      - sage_data:/data
+    # Optional container secrets for SecretResolver (/run/secrets/<secret_ref>):
+    # secrets:
+    #   - openai_api_key
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  sage-worker:
+    build:
+      context: ..
+      dockerfile: deploy/Containerfile.worker
+    container_name: sage-worker
+    restart: unless-stopped
+    depends_on:
+      sage-api:
+        condition: service_healthy
+    environment:
+      SAGE_ENV: ${SAGE_ENV:-production}
+      SAGE_LOG_LEVEL: ${SAGE_LOG_LEVEL:-ERROR}
+      SAGE_DATA_DIR: /data
+      SAGE_ALLOWED_MODEL_HOSTS: ${SAGE_ALLOWED_MODEL_HOSTS:-localhost,127.0.0.1,::1,ollama,host.containers.internal,host.docker.internal}
+      SAGE_OLLAMA_ENDPOINT: ${SAGE_OLLAMA_ENDPOINT:-http://host.containers.internal:11434}
+      SAGE_DEFAULT_MODEL: ${SAGE_DEFAULT_MODEL:-qwen3:4b}
+      SAGE_DEFAULT_CONTEXT_WINDOW: ${SAGE_DEFAULT_CONTEXT_WINDOW:-8192}
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+    volumes:
+      - sage_data:/data
+    # Optional container secrets for SecretResolver (/run/secrets/<secret_ref>):
+    # secrets:
+    #   - openai_api_key
+
+  sage-ui:
+    build:
+      context: ..
+      dockerfile: deploy/Containerfile.ui
+    container_name: sage-ui
+    restart: unless-stopped
+    depends_on:
+      sage-api:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  ollama:
+    image: docker.io/ollama/ollama:latest
+    container_name: sage-ollama
+    profiles:
+      - local-ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  sage_data:
+  ollama_data:
+
+# secrets:
+#   openai_api_key:
+#     file: ./secrets/openai_api_key.txt

@@ -50,8 +50,10 @@ flowchart LR
 
 Docker and Podman are deployment environments, not inference providers. SAGE does not require or automatically manage user containers.
 
-- **Local Containers:** Run Ollama, llama.cpp, or vLLM in Podman or Docker on your host or compose network, expose its HTTP port, and configure its URL in **AI Providers** (for example `http://localhost:11434` or `http://ollama:11434`).
-- **Container Secrets:** Mount API keys at `/run/secrets/<secret_ref>` or pass `SAGE_SECRET_<REF>` environment variables, then reference `<secret_ref>` in **AI Providers** instead of storing plaintext keys in SQLite.
+- **Full-Stack Compose (`deploy/compose.yaml`):** Defines `sage-api` (`deploy/Containerfile.api`, port `8000`), `sage-worker` (`deploy/Containerfile.worker`), and `sage-ui` (`deploy/Containerfile.ui` + `deploy/nginx.conf`, port `8080`, proxying `/api/` to `sage-api`) sharing the persistent `sage_data` volume at `/data`. Run with `podman compose -f deploy/compose.yaml up --build` (or `docker compose`).
+- **Optional Local Ollama Service:** `deploy/compose.yaml` includes an opt-in `ollama` service under the `local-ollama` profile (`--profile local-ollama`); when enabling it without a host Ollama instance, set `SAGE_OLLAMA_ENDPOINT=http://ollama:11434` in `.env` (or configure `http://ollama:11434` in **Settings → AI Providers**). By default, `sage-api` and `sage-worker` target `host.containers.internal:11434` (permitted by Compose's default `SAGE_ALLOWED_MODEL_HOSTS` alongside `host.docker.internal`).
+- **Environment & Auth:** Copy `.env.example` to `.env`. Container builds default `SAGE_ENV=production` (`ERROR`-only logs). Because `sage-api` binds `0.0.0.0` inside the container, set `SAGE_API_KEY` (or explicitly set `SAGE_ALLOW_UNAUTHENTICATED_REMOTE=true` for trusted local-only networks).
+- **Container Secrets:** Mount API keys at `/run/secrets/<secret_ref>` or pass `SAGE_SECRET_<REF>` environment variables, then reference `<secret_ref>` in **AI Providers** or **Integrations** instead of storing plaintext keys in SQLite.
 
 ## Network & Endpoint Security
 

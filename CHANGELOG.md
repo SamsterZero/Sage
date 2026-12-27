@@ -4,6 +4,11 @@ All notable changes to SAGE are documented in this file.
 
 ## Unreleased
 
+### Phase 8 — Containerization (Podman / OCI)
+- Added multi-stage OCI Containerfiles (`deploy/Containerfile.api`, `deploy/Containerfile.worker`, `deploy/Containerfile.ui`) running non-root with healthchecks and `deploy/nginx.conf` (`/api/` reverse proxy + static SPA fallback).
+- Added `deploy/compose.yaml` (Podman Compose / Docker Compose compatible) orchestrating `sage-api`, `sage-worker`, `sage-ui`, shared `sage_data` volume, and an opt-in `local-ollama` profile.
+- Added `.containerignore`, `.env.example`, unit validation in `tests/unit/test_deploy_configs.py`, and updated `docs/wiki/models-and-deployment.md`.
+
 ### Phase 7 — API and Integrations
 - Added `ExportService` and `GET /api/v1/artifacts/{id}/export` + `GET /api/v1/projects/{id}/export` supporting `json` and `markdown` formats.
 - Added `IntegrationService` and `/api/v1/workspaces/{id}/integrations`, `/api/v1/integrations/{id}`, and `POST /api/v1/integrations/mom/ingest` for MOM JSON/Markdown automation with secret-ref redaction and deduplication.
