@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to SAGE are documented in this file.
+
+## Unreleased
+
+### Multi-Provider AI Inference Architecture
+- Added database migration `002_multi_provider.sql` expanding `model_configurations` (`provider_type`, `secret_ref`, `capabilities_json`, `provider_config_json`) and adding `agent_model_assignments`.
+- Implemented provider adapters (`OllamaProvider`, `OpenAICompatibleProvider` for OpenAI / llama.cpp / LM Studio / vLLM / generic endpoints, `AnthropicProvider`, and `GeminiProvider`) with explicit `ProviderCapabilities` and `ProviderError` retryability classification.
+- Updated `ModelService`, `/api/v1/models` (`/providers`, `/{id}/discover`, `/assignments`), `SageWorker`, and `HarnessRunner` for per-agent model assignment, secret-ref API key storage, and fail-fast handling on authentication/connection errors.
+- Integrated **AI Providers** and **API & Connection** into tabbed **Settings** (`/settings`, with `/models` redirecting cleanly), moved **Settings** and the **Theme** icon button (dark/light mode) to the bottom of a collapsible icons-only sidebar, and moved the project detail workspace to `/projects/[id]`.
+- Replaced the top app bar with a unified **Workspace & Problem** popover switcher at the bottom of the sidebar (with keyboard navigation and search above 7 problems), moved **New Problem** to a bottom-right floating action button, extracted `NewProjectDialog`, and cleaned up the **Dashboard** and **Projects** tables.
+
+### Phase 6 — Web Interface (SvelteKit + TypeScript + Bun)
+- Built SvelteKit 2 + Svelte 5 + TypeScript UI (`frontend/`) with Bun, Tailwind CSS v4, shadcn-svelte primitives (`Button`, `Badge`, `Card`, `Dialog`, `Sheet`), `@lucide/svelte` icons, `zod` schema validation, `svelte-sonner` toasts, and `ui-ux-pro-max` Teal/slate design tokens.
+- Added problem-first intake (`POST /api/v1/problems` via `ProblemService` and `/new`) that automatically resolves or creates a `Personal` workspace, creates the project, ingests manual descriptions and multi-file uploads (PDF, DOCX, Markdown, JSON, Plain Text) with duplicate/error reporting, and queues analysis without manual setup friction.
+- Built the central 3-stage Problem Workspace (`/workspace`) uniting `Problem Analysis -> Solution Design -> Implementation Plan`, artifact review/comparison/export, human approval gates, and a slide-over Evidence Drawer with FTS5 search and drag-and-drop upload, while moving Workspaces, Clients, and Settings into secondary navigation.
+- Added artifact version selector, field-level JSON diff viewer, inline revision editor, and source reference viewer.
+- Added Biome 2.x (`lint`, `format`, `format:check`) to `frontend/` and `.github/workflows/ci.yaml`.
+- Added configurable `SAGE_CORS_ORIGINS` middleware and `frontend-checks` CI job.
+- Added `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, GitHub templates, `CODEOWNERS`, Dependabot, and `docs/wiki/` guides.
+
+### Phase 5 — Three Agents
+- Implemented `ProblemAnalystAgent`, `SolutionArchitectAgent`, and `ImplementationPlannerAgent` with strict anti-hallucination grounding and source chunk traceability.
+- Wired `default_agents()` into `SageWorker`.
+
+### Phase 4 — Agent Harness & Worker
+- Implemented normalized workflow repositories (`analysis_runs`, `agent_executions`, `agent_execution_inputs`, `agent_artifacts`, `approvals`, `decisions`).
+- Implemented `HarnessRunner` (JSON extraction, Pydantic validation, retry-with-repair, approval gating), `ContextBuilder`, `SageWorker`, and `/api/v1` analysis/artifact/approval endpoints.
+
+### Phase 3 — Model Provider
+- Implemented `ModelProvider` protocol, `OllamaProvider` (external and managed runtimes, runtime health checks, model pull), `/api/v1/models` endpoints, SSRF host allowlist, non-loopback auth guard, and strict Pyright checks.
+
+### Phase 2 — Source Ingestion
+- Implemented parsers for manual text, Markdown, MOM Markdown, MOM JSON, PDF, and DOCX with bounded chunking and external-content SQLite FTS5 search.
+
+### Phase 1 — Application Foundation
+- Initialized Python project with `uv`, Pydantic settings, structured JSON logging with secret redaction, `SecretResolver`, `FileStore`, SQLite migration runner, and `/api/v1` workspace/client/project endpoints.
+
+### Phase 0 — Architecture & Normalized Schema
+- Designed normalized SQLite schema (`001_initial.sql`), approval lifecycle, secret management, and Podman-first containerization architecture.

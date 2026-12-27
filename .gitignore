@@ -21,6 +21,8 @@ data/
 # Node / Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/.svelte-kit/
+frontend/build/
 
 # OS / IDE
 .DS_Store

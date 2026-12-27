@@ -18,6 +18,7 @@ from sage.providers.base import ModelProvider
 from sage.providers.registry import create_provider
 from sage.storage.sqlite.connection import DatabaseManager
 from sage.storage.sqlite.repos import (
+    SQLiteAgentModelAssignmentRepository,
     SQLiteModelConfigRepository,
     SQLiteProjectRepository,
     SQLiteSourceRepository,
@@ -53,6 +54,7 @@ class SageWorker:
         self._artifacts = SQLiteAgentArtifactRepository(db)
         self._approvals = SQLiteApprovalRepository(db)
         self._models = SQLiteModelConfigRepository(db)
+        self._assignments = SQLiteAgentModelAssignmentRepository(db)
         self._projects = SQLiteProjectRepository(db)
         self._sources = SQLiteSourceRepository(db)
 
@@ -87,11 +89,15 @@ class SageWorker:
             )
             return True
 
-        model_config = (
-            self._models.get(run.model_config_id)
-            if run.model_config_id
-            else self._models.get_default()
-        )
+        model_config: ModelConfiguration | None = None
+        if run.model_config_id:
+            model_config = self._models.get(run.model_config_id)
+        else:
+            assignment = self._assignments.get(agent.agent_name)
+            if assignment is not None:
+                model_config = self._models.get(assignment.model_config_id)
+            if model_config is None:
+                model_config = self._models.get_default()
         if model_config is None:
             self._runs.update_state(
                 run.id,

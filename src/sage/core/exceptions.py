@@ -21,3 +21,18 @@ class ValidationError(SageError):
 
 class StorageError(SageError):
     """Raised on database or filesystem persistence failures."""
+
+
+class ProviderError(StorageError):
+    """Raised on AI inference provider failures with retryability metadata."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        error_kind: str = "response_error",
+        retryable: bool = True,
+    ) -> None:
+        super().__init__(message)
+        self.error_kind = error_kind
+        self.retryable = retryable

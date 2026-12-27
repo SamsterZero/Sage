@@ -82,6 +82,16 @@ class SourceSearchHit(BaseModel):
     rank: float
 
 
+class ProviderCapabilities(BaseModel):
+    text_generation: bool = True
+    structured_json: bool = False
+    tool_calling: bool = False
+    streaming: bool = False
+    embeddings: bool = False
+    vision: bool = False
+    model_discovery: bool = True
+
+
 class ModelConfiguration(BaseModel):
     id: str
     name: str
@@ -91,8 +101,18 @@ class ModelConfiguration(BaseModel):
     model_identifier: str
     context_window: int = Field(gt=0)
     generation_params: dict[str, Any] = Field(default_factory=dict)
+    secret_ref: str | None = None
+    has_api_key: bool = False
+    capabilities: ProviderCapabilities = Field(default_factory=ProviderCapabilities)
+    provider_config: dict[str, Any] = Field(default_factory=dict)
     is_default: bool = False
     created_at: str
+    updated_at: str
+
+
+class AgentModelAssignment(BaseModel):
+    agent_name: AgentName
+    model_config_id: str
     updated_at: str
 
 

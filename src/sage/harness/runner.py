@@ -9,7 +9,7 @@ from typing import Any, cast
 from pydantic import ValidationError as PydanticValidationError
 
 from sage.agents.base import AgentContext, BaseAgent
-from sage.core.exceptions import StorageError, ValidationError
+from sage.core.exceptions import ProviderError, StorageError, ValidationError
 from sage.core.logging import get_logger
 from sage.core.security import new_id, utc_now_iso
 from sage.domain.entities import (
@@ -202,6 +202,14 @@ class HarnessRunner:
                         }
                     )
                 )
+                if isinstance(exc, ProviderError) and not exc.retryable:
+                    self._runs.update_state(
+                        run.id,
+                        RunStatus.FAILED,
+                        run.current_stage,
+                        error_message=f"Provider error ({exc.error_kind}): {last_error}",
+                    )
+                    raise
 
         self._runs.update_state(
             run.id,

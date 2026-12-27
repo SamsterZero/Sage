@@ -6,9 +6,26 @@ from typing import Any, cast
 
 import httpx
 
-from sage.core.exceptions import StorageError, ValidationError
-from sage.domain.entities import ModelConfiguration
-from sage.providers.base import LLMRequest, LLMResponse, ModelHealth
+from sage.core.exceptions import ProviderError, ValidationError
+from sage.domain.entities import ModelConfiguration, ProviderCapabilities
+from sage.domain.enums import ProviderErrorKind, ProviderType
+from sage.providers.base import (
+    LLMRequest,
+    LLMResponse,
+    ModelHealth,
+    parse_json_dict,
+    raise_for_http_error,
+)
+
+OLLAMA_DEFAULT_CAPABILITIES = ProviderCapabilities(
+    text_generation=True,
+    structured_json=True,
+    tool_calling=True,
+    streaming=True,
+    embeddings=True,
+    vision=False,
+    model_discovery=True,
+)
 
 
 class OllamaProvider:
@@ -23,6 +40,9 @@ class OllamaProvider:
         self._endpoint = config.endpoint.rstrip("/")
         self._transport = transport
 
+    def capabilities(self) -> ProviderCapabilities:
+        return OLLAMA_DEFAULT_CAPABILITIES
+
     def _client(self, timeout: float) -> httpx.Client:
         return httpx.Client(
             base_url=self._endpoint,
@@ -30,28 +50,22 @@ class OllamaProvider:
             transport=self._transport,
         )
 
-    @staticmethod
-    def _parse_json_dict(resp: httpx.Response, context: str) -> dict[str, Any]:
-        try:
-            data = resp.json()
-        except ValueError as exc:
-            raise StorageError(f"{context}: invalid JSON response from Ollama: {exc}") from exc
-        if not isinstance(data, dict):
-            raise StorageError(f"{context}: expected JSON object from Ollama")
-        return cast(dict[str, Any], data)
-
     def list_models(self) -> list[str]:
         try:
             with self._client(timeout=5.0) as client:
                 resp = client.get("/api/tags")
                 resp.raise_for_status()
         except httpx.HTTPError as exc:
-            raise StorageError(f"Failed to query Ollama at {self._endpoint}: {exc}") from exc
+            raise raise_for_http_error(exc, f"Failed to query Ollama at {self._endpoint}") from exc
 
-        data = self._parse_json_dict(resp, "Failed to query Ollama")
+        data = parse_json_dict(resp, "Failed to query Ollama")
         models = data.get("models", [])
         if not isinstance(models, list):
-            raise StorageError("Failed to query Ollama: 'models' must be a list")
+            raise ProviderError(
+                "Failed to query Ollama: 'models' must be a list",
+                error_kind=ProviderErrorKind.RESPONSE_ERROR.value,
+                retryable=True,
+            )
         names: list[str] = []
         for item in cast(list[object], models):
             if isinstance(item, dict):
@@ -67,16 +81,21 @@ class OllamaProvider:
         return ":" not in target and f"{target}:latest" in available
 
     def health_check(self) -> ModelHealth:
+        caps = self.capabilities()
         try:
             available = self.list_models()
-        except StorageError as exc:
+        except ProviderError as exc:
             return ModelHealth(
                 healthy=False,
+                provider_type=ProviderType.OLLAMA,
                 endpoint=self._endpoint,
                 model_identifier=self._config.model_identifier,
                 model_available=False,
                 runtime_mode=self._config.runtime_mode,
                 detail=str(exc),
+                error_kind=exc.error_kind,
+                supports_discovery=True,
+                capabilities=caps,
                 available_models=[],
             )
 
@@ -88,11 +107,15 @@ class OllamaProvider:
         )
         return ModelHealth(
             healthy=model_ok,
+            provider_type=ProviderType.OLLAMA,
             endpoint=self._endpoint,
             model_identifier=self._config.model_identifier,
             model_available=model_ok,
             runtime_mode=self._config.runtime_mode,
             detail=detail,
+            error_kind=None if model_ok else ProviderErrorKind.MODEL_NOT_FOUND.value,
+            supports_discovery=True,
+            capabilities=caps,
             available_models=available,
         )
 
@@ -107,8 +130,8 @@ class OllamaProvider:
                 )
                 resp.raise_for_status()
         except httpx.HTTPError as exc:
-            raise StorageError(
-                f"Failed to pull model '{model_identifier}' from {self._endpoint}: {exc}"
+            raise raise_for_http_error(
+                exc, f"Failed to pull model '{model_identifier}' from {self._endpoint}"
             ) from exc
         return self.health_check()
 
@@ -142,18 +165,20 @@ class OllamaProvider:
                 resp = client.post("/api/chat", json=payload)
                 resp.raise_for_status()
         except httpx.HTTPError as exc:
-            raise StorageError(
-                f"Ollama generation failed for '{self._config.model_identifier}': {exc}"
+            raise raise_for_http_error(
+                exc, f"Ollama generation failed for '{self._config.model_identifier}'"
             ) from exc
 
-        data = self._parse_json_dict(
+        data = parse_json_dict(
             resp, f"Ollama generation failed for '{self._config.model_identifier}'"
         )
         message_raw = data.get("message")
         if not isinstance(message_raw, dict):
-            raise StorageError(
+            raise ProviderError(
                 f"Ollama generation failed for '{self._config.model_identifier}': "
-                "malformed 'message' object"
+                "malformed 'message' object",
+                error_kind=ProviderErrorKind.RESPONSE_ERROR.value,
+                retryable=True,
             )
         message = cast(dict[str, Any], message_raw)
         content = str(message.get("content", ""))
@@ -165,9 +190,12 @@ class OllamaProvider:
         )
         return LLMResponse(
             content=content,
-            model_identifier=str(data.get("model") or self._config.model_identifier),
+            model_identifier=str(data.get("model", self._config.model_identifier)),
             prompt_tokens=data.get("prompt_eval_count"),
             completion_tokens=data.get("eval_count"),
             duration_ms=duration_ms,
-            raw_metadata={"done_reason": data.get("done_reason")},
+            raw_metadata={
+                "done_reason": data.get("done_reason"),
+                "provider_type": ProviderType.OLLAMA.value,
+            },
         )
