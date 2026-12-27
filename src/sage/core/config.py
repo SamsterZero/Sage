@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     api_key: str | None = None
     allow_unauthenticated_remote: bool = False
     allowed_model_hosts: str = "localhost,127.0.0.1,::1,ollama"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     host: str = "127.0.0.1"
     port: int = 8000
 

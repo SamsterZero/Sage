@@ -16,7 +16,7 @@ Core design principles:
 
 ```mermaid
 flowchart TB
-    UI["frontend (React + TypeScript + Vite)"]
+    UI["frontend (SvelteKit + TypeScript + Bun)"]
     API["sage.api (FastAPI /api/v1)"]
     SVC["sage.services (Application Core Managers)"]
     ING["sage.ingestion (Parsers & Chunker)"]
@@ -45,7 +45,7 @@ flowchart TB
     PRV --> CORE
 ```
 
-- **Repository layout:** `pyproject.toml`, `.env.example`, `docs/architecture.md`, `deploy/` (`Containerfile.api`, `Containerfile.worker`, `Containerfile.ui`, `compose.yaml`), `src/sage/` (`core`, `domain`, `storage`, `ingestion`, `providers`, `harness`, `agents`, `services`, `api`, `worker`), `tests/`, and `frontend/`.
+- **Repository layout:** `pyproject.toml`, `.env.example`, `docs/architecture.md`, `deploy/` (`Containerfile.api`, `Containerfile.worker`, `Containerfile.ui`, `compose.yaml`), `src/sage/` (`core`, `domain`, `storage`, `ingestion`, `providers`, `harness`, `agents`, `services`, `api`, `worker`), `tests/`, and `frontend/` (SvelteKit + TypeScript + Bun).
 
 ---
 

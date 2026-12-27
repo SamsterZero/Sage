@@ -1,0 +1,233 @@
+<script lang="ts">
+	import ArtifactPanel from '$lib/components/ArtifactPanel.svelte';
+	import { statusBadgeClass } from '$lib/diff';
+	import { appStore } from '$lib/state.svelte';
+	import type {
+		AgentArtifact,
+		AgentExecution,
+		AnalysisRun,
+		AnalysisStage,
+		Approval,
+		ApprovalStatus,
+		ModelConfiguration
+	} from '$lib/types';
+
+	let runs = $state<AnalysisRun[]>([]);
+	let models = $state<ModelConfiguration[]>([]);
+	let selectedRunId = $state('');
+	let executions = $state<AgentExecution[]>([]);
+	let artifacts = $state<AgentArtifact[]>([]);
+	let approvals = $state<Approval[]>([]);
+	let modelConfigId = $state('');
+	let autoAdvance = $state(false);
+	let error = $state<string | null>(null);
+	let busy = $state(false);
+
+	const activeRun = $derived(runs.find((r) => r.id === selectedRunId) ?? runs[0]);
+	const problemBriefs = $derived(artifacts.filter((a) => a.artifact_type === 'problem_brief'));
+
+	$effect(() => {
+		const pid = appStore.activeProject?.id;
+		if (!pid) {
+			runs = [];
+			executions = [];
+			artifacts = [];
+			approvals = [];
+			return;
+		}
+		void loadProjectRuns(pid);
+	});
+
+	$effect(() => {
+		if (!activeRun) {
+			executions = [];
+			artifacts = [];
+			approvals = [];
+			return;
+		}
+		void loadRunDetails(activeRun.id);
+	});
+
+	async function loadProjectRuns(projectId: string) {
+		error = null;
+		try {
+			[runs, models] = await Promise.all([
+				appStore.client.listAnalyses(projectId),
+				appStore.client.listModels()
+			]);
+			if (!selectedRunId && runs.length > 0) {
+				selectedRunId = runs[0].id;
+			}
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to load analyses';
+		}
+	}
+
+	async function loadRunDetails(runId: string) {
+		try {
+			[executions, artifacts, approvals] = await Promise.all([
+				appStore.client.listExecutions(runId),
+				appStore.client.listRunArtifacts(runId),
+				appStore.client.listRunApprovals(runId)
+			]);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to load run details';
+		}
+	}
+
+	async function startRun(e: SubmitEvent) {
+		e.preventDefault();
+		const pid = appStore.activeProject?.id;
+		if (!pid) return;
+		busy = true;
+		error = null;
+		try {
+			const run = await appStore.client.startAnalysis(pid, {
+				model_config_id: modelConfigId || null,
+				auto_advance: autoAdvance
+			});
+			selectedRunId = run.id;
+			await loadProjectRuns(pid);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to start analysis';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function cancelRun() {
+		if (!activeRun) return;
+		await appStore.client.cancelAnalysis(activeRun.id);
+		if (appStore.activeProject) await loadProjectRuns(appStore.activeProject.id);
+	}
+
+	async function rollback(stage: AnalysisStage) {
+		if (!activeRun) return;
+		await appStore.client.rollbackAnalysis(activeRun.id, stage);
+		if (appStore.activeProject) await loadProjectRuns(appStore.activeProject.id);
+	}
+
+	async function handleRevise(artifactId: string, content: Record<string, unknown>) {
+		await appStore.client.reviseArtifact(artifactId, content);
+		if (activeRun) await loadRunDetails(activeRun.id);
+	}
+
+	async function handleDecide(
+		approvalId: string,
+		decision: ApprovalStatus,
+		notes: string,
+		answers: Record<string, string>
+	) {
+		await appStore.client.decideApproval(approvalId, {
+			decision,
+			reviewer_notes: notes || undefined,
+			clarification_answers: answers
+		});
+		if (appStore.activeProject) await loadProjectRuns(appStore.activeProject.id);
+		if (activeRun) await loadRunDetails(activeRun.id);
+	}
+</script>
+
+<h1>Analysis</h1>
+{#if error}
+	<div class="error-banner">{error}</div>
+{/if}
+
+<form class="card stack" onsubmit={startRun}>
+	<h2>Start New Analysis Run</h2>
+	<div class="grid-2">
+		<label>
+			Model Configuration
+			<select bind:value={modelConfigId}>
+				<option value="">Default Model</option>
+				{#each models as m (m.id)}
+					<option value={m.id}>{m.name} ({m.model_identifier})</option>
+				{/each}
+			</select>
+		</label>
+		<label style="flex-direction: row; align-items: center; gap: 0.5rem; padding-top: 1.3rem;">
+			<input type="checkbox" bind:checked={autoAdvance} />
+			<span>Auto-advance past approval gates</span>
+		</label>
+	</div>
+	<div>
+		<button type="submit" disabled={busy || !appStore.activeProject}>Queue Analysis Run</button>
+	</div>
+</form>
+
+{#if runs.length > 0}
+	<div class="card stack">
+		<div class="row" style="justify-content: space-between;">
+			<label style="min-width: 260px;">
+				Selected Run
+				<select bind:value={selectedRunId}>
+					{#each runs as r (r.id)}
+						<option value={r.id}>
+							{r.id.slice(0, 8)} — {r.current_stage} ({r.status})
+						</option>
+					{/each}
+				</select>
+			</label>
+			{#if activeRun}
+				<div class="row">
+					<span class="badge {statusBadgeClass(activeRun.status)}">{activeRun.status}</span>
+					<button class="secondary" onclick={() => loadRunDetails(activeRun.id)}>
+						Refresh Run
+					</button>
+					{#if activeRun.status !== 'completed' && activeRun.status !== 'cancelled' && activeRun.status !== 'failed'}
+						<button class="danger" onclick={cancelRun}>Cancel</button>
+					{/if}
+					{#if activeRun.current_stage !== 'problem_analysis'}
+						<button class="secondary" onclick={() => rollback('problem_analysis')}>
+							Rollback to Problem Analysis
+						</button>
+					{/if}
+				</div>
+			{/if}
+		</div>
+
+		{#if activeRun?.error_message}
+			<div class="error-banner">{activeRun.error_message}</div>
+		{/if}
+
+		<h3>Execution History</h3>
+		{#if executions.length === 0}
+			<p class="muted">Waiting for sage-worker to claim this run...</p>
+		{:else}
+			<table>
+				<thead>
+					<tr>
+						<th>Agent</th>
+						<th>Stage</th>
+						<th>Attempt</th>
+						<th>Status</th>
+						<th>Tokens</th>
+						<th>Duration</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each executions as ex (ex.id)}
+						<tr>
+							<td>{ex.agent_name}</td>
+							<td>{ex.stage}</td>
+							<td>#{ex.attempt}</td>
+							<td><span class="badge {statusBadgeClass(ex.status)}">{ex.status}</span></td>
+							<td class="muted">
+								{ex.prompt_tokens ?? '—'} / {ex.completion_tokens ?? '—'}
+							</td>
+							<td class="muted">{ex.duration_ms ? `${ex.duration_ms} ms` : '—'}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
+	</div>
+
+	<ArtifactPanel
+		title="Problem Brief"
+		artifacts={problemBriefs}
+		{approvals}
+		onRevise={handleRevise}
+		onDecide={handleDecide}
+	/>
+{/if}

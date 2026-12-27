@@ -1,0 +1,213 @@
+import type {
+	AgentArtifact,
+	AgentExecution,
+	AnalysisRun,
+	AnalysisStage,
+	Approval,
+	ApprovalStatus,
+	Client,
+	HealthStatus,
+	ModelConfiguration,
+	ModelHealth,
+	Project,
+	ProjectStatus,
+	RuntimeMode,
+	Source,
+	SourceChunk,
+	SourceSearchHit,
+	SourceType,
+	Workspace
+} from './types';
+
+export class ApiError extends Error {
+	constructor(
+		public readonly status: number,
+		message: string
+	) {
+		super(message);
+		this.name = 'ApiError';
+	}
+}
+
+export interface ClientConfig {
+	baseUrl: string;
+	apiKey?: string;
+}
+
+export function createSageClient(config: ClientConfig) {
+	const base = config.baseUrl.replace(/\/+$/, '');
+
+	async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+		const headers = new Headers(init.headers);
+		if (config.apiKey) {
+			headers.set('Authorization', `Bearer ${config.apiKey}`);
+		}
+		if (!(init.body instanceof FormData) && !headers.has('Content-Type')) {
+			headers.set('Content-Type', 'application/json');
+		}
+
+		const resp = await fetch(`${base}${path}`, { ...init, headers });
+		if (!resp.ok) {
+			let detail = `HTTP ${resp.status}`;
+			try {
+				const errJson = (await resp.json()) as { detail?: unknown };
+				if (typeof errJson.detail === 'string') {
+					detail = errJson.detail;
+				}
+			} catch {
+				// fallback to status text
+			}
+			throw new ApiError(resp.status, detail);
+		}
+		if (resp.status === 204) {
+			return undefined as T;
+		}
+		return (await resp.json()) as T;
+	}
+
+	return {
+		health: () => request<HealthStatus>('/api/v1/health'),
+
+		listWorkspaces: () => request<Workspace[]>('/api/v1/workspaces'),
+		createWorkspace: (body: { name: string; slug?: string; is_personal?: boolean }) =>
+			request<Workspace>('/api/v1/workspaces', {
+				method: 'POST',
+				body: JSON.stringify(body)
+			}),
+		updateWorkspace: (id: string, body: { name?: string; slug?: string }) =>
+			request<Workspace>(`/api/v1/workspaces/${id}`, {
+				method: 'PATCH',
+				body: JSON.stringify(body)
+			}),
+		deleteWorkspace: (id: string) =>
+			request<void>(`/api/v1/workspaces/${id}`, { method: 'DELETE' }),
+
+		listClients: (workspaceId: string) =>
+			request<Client[]>(`/api/v1/workspaces/${workspaceId}/clients`),
+		createClient: (workspaceId: string, body: { name: string; notes?: string }) =>
+			request<Client>(`/api/v1/workspaces/${workspaceId}/clients`, {
+				method: 'POST',
+				body: JSON.stringify(body)
+			}),
+		deleteClient: (id: string) => request<void>(`/api/v1/clients/${id}`, { method: 'DELETE' }),
+
+		listProjects: (workspaceId: string, clientId?: string) => {
+			const qs = clientId ? `?client_id=${encodeURIComponent(clientId)}` : '';
+			return request<Project[]>(`/api/v1/workspaces/${workspaceId}/projects${qs}`);
+		},
+		createProject: (
+			workspaceId: string,
+			body: { name: string; client_id?: string | null; description?: string }
+		) =>
+			request<Project>(`/api/v1/workspaces/${workspaceId}/projects`, {
+				method: 'POST',
+				body: JSON.stringify(body)
+			}),
+		updateProject: (
+			id: string,
+			body: { name?: string; description?: string; status?: ProjectStatus; client_id?: string | null }
+		) =>
+			request<Project>(`/api/v1/projects/${id}`, {
+				method: 'PATCH',
+				body: JSON.stringify(body)
+			}),
+		deleteProject: (id: string) => request<void>(`/api/v1/projects/${id}`, { method: 'DELETE' }),
+
+		listSources: (projectId: string) => request<Source[]>(`/api/v1/projects/${projectId}/sources`),
+		ingestManualSource: (projectId: string, body: { name: string; content: string }) =>
+			request<{ source: Source; chunk_count: number }>(
+				`/api/v1/projects/${projectId}/sources/manual`,
+				{ method: 'POST', body: JSON.stringify(body) }
+			),
+		uploadSourceFile: (
+			projectId: string,
+			file: File,
+			sourceType?: SourceType,
+			name?: string
+		) => {
+			const form = new FormData();
+			form.append('file', file);
+			if (sourceType) form.append('source_type', sourceType);
+			if (name) form.append('name', name);
+			return request<{ source: Source; chunk_count: number }>(
+				`/api/v1/projects/${projectId}/sources/upload`,
+				{ method: 'POST', body: form }
+			);
+		},
+		searchSources: (projectId: string, query: string, limit = 20) =>
+			request<SourceSearchHit[]>(
+				`/api/v1/projects/${projectId}/sources/search?q=${encodeURIComponent(query)}&limit=${limit}`
+			),
+		listSourceChunks: (sourceId: string) =>
+			request<SourceChunk[]>(`/api/v1/sources/${sourceId}/chunks`),
+		deleteSource: (sourceId: string) =>
+			request<void>(`/api/v1/sources/${sourceId}`, { method: 'DELETE' }),
+
+		listModels: () => request<ModelConfiguration[]>('/api/v1/models'),
+		createModel: (body: {
+			name: string;
+			runtime_mode: RuntimeMode;
+			endpoint: string;
+			model_identifier: string;
+			context_window: number;
+			is_default: boolean;
+		}) =>
+			request<ModelConfiguration>('/api/v1/models', {
+				method: 'POST',
+				body: JSON.stringify({ provider_type: 'ollama', ...body })
+			}),
+		updateModel: (id: string, body: Partial<ModelConfiguration>) =>
+			request<ModelConfiguration>(`/api/v1/models/${id}`, {
+				method: 'PATCH',
+				body: JSON.stringify(body)
+			}),
+		deleteModel: (id: string) => request<void>(`/api/v1/models/${id}`, { method: 'DELETE' }),
+		checkModelHealth: (id: string) =>
+			request<ModelHealth>(`/api/v1/models/${id}/health`, { method: 'POST' }),
+		pullModel: (id: string) =>
+			request<ModelHealth>(`/api/v1/models/${id}/pull`, { method: 'POST' }),
+
+		listAnalyses: (projectId: string) =>
+			request<AnalysisRun[]>(`/api/v1/projects/${projectId}/analyses`),
+		startAnalysis: (
+			projectId: string,
+			body: { model_config_id?: string | null; auto_advance?: boolean }
+		) =>
+			request<AnalysisRun>(`/api/v1/projects/${projectId}/analyses`, {
+				method: 'POST',
+				body: JSON.stringify(body)
+			}),
+		getAnalysis: (runId: string) => request<AnalysisRun>(`/api/v1/analyses/${runId}`),
+		listExecutions: (runId: string) =>
+			request<AgentExecution[]>(`/api/v1/analyses/${runId}/executions`),
+		listRunArtifacts: (runId: string) =>
+			request<AgentArtifact[]>(`/api/v1/analyses/${runId}/artifacts`),
+		listRunApprovals: (runId: string) =>
+			request<Approval[]>(`/api/v1/analyses/${runId}/approvals`),
+		cancelAnalysis: (runId: string) =>
+			request<AnalysisRun>(`/api/v1/analyses/${runId}/cancel`, { method: 'POST' }),
+		rollbackAnalysis: (runId: string, target_stage: AnalysisStage) =>
+			request<AnalysisRun>(`/api/v1/analyses/${runId}/rollback`, {
+				method: 'POST',
+				body: JSON.stringify({ target_stage })
+			}),
+
+		reviseArtifact: (artifactId: string, content: Record<string, unknown>) =>
+			request<AgentArtifact>(`/api/v1/artifacts/${artifactId}/revise`, {
+				method: 'POST',
+				body: JSON.stringify({ content })
+			}),
+		decideApproval: (
+			approvalId: string,
+			body: {
+				decision: ApprovalStatus;
+				reviewer_notes?: string;
+				clarification_answers?: Record<string, string>;
+			}
+		) =>
+			request<Approval>(`/api/v1/approvals/${approvalId}/decide`, {
+				method: 'POST',
+				body: JSON.stringify(body)
+			})
+	};
+}

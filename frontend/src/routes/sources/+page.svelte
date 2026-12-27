@@ -1,0 +1,224 @@
+<script lang="ts">
+	import { statusBadgeClass } from '$lib/diff';
+	import { appStore } from '$lib/state.svelte';
+	import type { Source, SourceChunk, SourceSearchHit, SourceType } from '$lib/types';
+
+	let sources = $state<Source[]>([]);
+	let manualName = $state('Problem Description');
+	let manualContent = $state('');
+	let uploadFile = $state<File | null>(null);
+	let uploadType = $state<SourceType | ''>('');
+	let searchQuery = $state('');
+	let searchHits = $state<SourceSearchHit[]>([]);
+	let selectedChunks = $state<SourceChunk[]>([]);
+	let selectedSourceName = $state('');
+	let error = $state<string | null>(null);
+	let busy = $state(false);
+
+	$effect(() => {
+		const pid = appStore.activeProject?.id;
+		if (!pid) {
+			sources = [];
+			searchHits = [];
+			selectedChunks = [];
+			return;
+		}
+		void loadSources(pid);
+	});
+
+	async function loadSources(projectId: string) {
+		error = null;
+		try {
+			sources = await appStore.client.listSources(projectId);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to load sources';
+		}
+	}
+
+	async function submitManual(e: SubmitEvent) {
+		e.preventDefault();
+		const pid = appStore.activeProject?.id;
+		if (!pid || !manualContent.trim()) return;
+		busy = true;
+		error = null;
+		try {
+			await appStore.client.ingestManualSource(pid, {
+				name: manualName.trim() || 'Problem Description',
+				content: manualContent
+			});
+			manualContent = '';
+			await loadSources(pid);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Manual ingestion failed';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function submitUpload(e: SubmitEvent) {
+		e.preventDefault();
+		const pid = appStore.activeProject?.id;
+		if (!pid || !uploadFile) return;
+		busy = true;
+		error = null;
+		try {
+			await appStore.client.uploadSourceFile(
+				pid,
+				uploadFile,
+				uploadType ? (uploadType as SourceType) : undefined
+			);
+			uploadFile = null;
+			await loadSources(pid);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'File upload failed';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function runSearch(e: SubmitEvent) {
+		e.preventDefault();
+		const pid = appStore.activeProject?.id;
+		if (!pid || !searchQuery.trim()) return;
+		error = null;
+		try {
+			searchHits = await appStore.client.searchSources(pid, searchQuery.trim());
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Search failed';
+		}
+	}
+
+	async function inspectChunks(src: Source) {
+		selectedSourceName = src.name;
+		selectedChunks = await appStore.client.listSourceChunks(src.id);
+	}
+
+	async function removeSource(id: string) {
+		const pid = appStore.activeProject?.id;
+		if (!pid) return;
+		await appStore.client.deleteSource(id);
+		await loadSources(pid);
+	}
+</script>
+
+<h1>Sources</h1>
+{#if error}
+	<div class="error-banner">{error}</div>
+{/if}
+
+<div class="grid-2">
+	<form class="card stack" onsubmit={submitManual}>
+		<h2>Enter Problem Description</h2>
+		<label>
+			Title
+			<input type="text" bind:value={manualName} required />
+		</label>
+		<label>
+			Description
+			<textarea bind:value={manualContent} required placeholder="Describe the business problem..."></textarea>
+		</label>
+		<div>
+			<button type="submit" disabled={busy || !appStore.activeProject}>Save Description</button>
+		</div>
+	</form>
+
+	<form class="card stack" onsubmit={submitUpload}>
+		<h2>Upload Document or MOM Transcript</h2>
+		<label>
+			File (.json, .md, .pdf, .docx, .txt)
+			<input
+				type="file"
+				onchange={(e) => {
+					const files = (e.currentTarget as HTMLInputElement).files;
+					uploadFile = files?.[0] ?? null;
+				}}
+			/>
+		</label>
+		<label>
+			Source Type (optional override)
+			<select bind:value={uploadType}>
+				<option value="">Auto-detect from extension</option>
+				<option value="mom_json">MOM JSON Transcript</option>
+				<option value="mom_markdown">MOM Markdown Transcript</option>
+				<option value="markdown">Markdown Document</option>
+				<option value="pdf">PDF Document</option>
+				<option value="docx">DOCX Document</option>
+			</select>
+		</label>
+		<div>
+			<button type="submit" disabled={busy || !uploadFile || !appStore.activeProject}>
+				Upload & Ingest
+			</button>
+		</div>
+	</form>
+</div>
+
+<form class="card stack" onsubmit={runSearch}>
+	<h2>Full-Text Search (FTS5)</h2>
+	<div class="row">
+		<input
+			style="flex: 1; min-width: 240px;"
+			type="text"
+			bind:value={searchQuery}
+			placeholder="Search ingested chunks..."
+		/>
+		<button type="submit" disabled={!appStore.activeProject}>Search</button>
+	</div>
+	{#if searchHits.length > 0}
+		<div class="stack">
+			{#each searchHits as hit (hit.chunk.id)}
+				<div class="card" style="background: var(--bg);">
+					<div class="row">
+						<span class="badge">{hit.source_name}</span>
+						<span class="muted">chunk #{hit.chunk.chunk_index}</span>
+						<span class="muted">{JSON.stringify(hit.chunk.location)}</span>
+					</div>
+					<p style="margin: 0.4rem 0 0;">{hit.chunk.content}</p>
+				</div>
+			{/each}
+		</div>
+	{/if}
+</form>
+
+<div class="card">
+	<h2>Project Sources ({sources.length})</h2>
+	{#if sources.length === 0}
+		<p class="muted">No sources ingested yet.</p>
+	{:else}
+		<table>
+			<thead>
+				<tr>
+					<th>Name</th>
+					<th>Type</th>
+					<th>Status</th>
+					<th>Actions</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each sources as s (s.id)}
+					<tr>
+						<td>{s.name}</td>
+						<td><code>{s.source_type}</code></td>
+						<td><span class="badge {statusBadgeClass(s.processing_status)}">{s.processing_status}</span></td>
+						<td class="row">
+							<button class="secondary" onclick={() => inspectChunks(s)}>Chunks</button>
+							<button class="danger" onclick={() => removeSource(s.id)}>Delete</button>
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	{/if}
+</div>
+
+{#if selectedChunks.length > 0}
+	<div class="card stack">
+		<h2>Chunks: {selectedSourceName}</h2>
+		{#each selectedChunks as c (c.id)}
+			<div class="card" style="background: var(--bg);">
+				<div class="muted">#{c.chunk_index} · {JSON.stringify(c.location)} · ~{c.token_estimate} tokens</div>
+				<p style="margin: 0.35rem 0 0; white-space: pre-wrap;">{c.content}</p>
+			</div>
+		{/each}
+	</div>
+{/if}
