@@ -214,45 +214,10 @@
 	</form>
 </Dialog>
 
-<section class="stack">
-	<h2>Workspaces ({appStore.workspaces.length})</h2>
-	<table>
-		<thead>
-			<tr>
-				<th>Name</th>
-				<th>Slug</th>
-				<th>Type</th>
-				<th>Clients</th>
-				<th></th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each appStore.workspaces as ws (ws.id)}
-				<tr>
-					<td>{ws.name}</td>
-					<td><code>{ws.slug}</code></td>
-					<td>{ws.is_personal ? 'Personal' : 'Standard'}</td>
-					<td class="muted">{clients.filter((c) => c.workspace_id === ws.id).length}</td>
-					<td class="row">
-						<button type="button" class="secondary" onclick={() => appStore.selectWorkspace(ws.id)}>
-							Select
-						</button>
-						{#if !ws.is_personal}
-							<button type="button" class="danger" onclick={() => removeWorkspace(ws.id)}>
-								Delete
-							</button>
-						{/if}
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
-</section>
-
 <div class="card">
 	<h2>Organize Client Folders (Drag &amp; Drop)</h2>
 	<p class="muted" style="margin-top: 0;">
-		Drag any client row below onto a workspace folder (or use the Workspace selector) to move it.
+		Drag any client row onto a workspace folder (or use the Workspace selector) to move it.
 	</p>
 	<div class="row" style="flex-wrap: wrap; gap: 0.6rem;">
 		<section
@@ -300,8 +265,44 @@
 	</div>
 </div>
 
-<section class="stack">
-	<h2>Clients ({clients.length})</h2>
+<div class="grid-2" style="align-items: start; gap: 1.5rem;">
+	<section class="stack">
+		<h2>Workspaces ({appStore.workspaces.length})</h2>
+		<table>
+			<thead>
+				<tr>
+					<th>Name</th>
+					<th>Slug</th>
+					<th>Type</th>
+					<th>Clients</th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each appStore.workspaces as ws (ws.id)}
+					<tr>
+						<td>{ws.name}</td>
+						<td><code>{ws.slug}</code></td>
+						<td>{ws.is_personal ? 'Personal' : 'Standard'}</td>
+						<td class="muted">{clients.filter((c) => c.workspace_id === ws.id).length}</td>
+						<td class="row">
+							<button type="button" class="secondary" onclick={() => appStore.selectWorkspace(ws.id)}>
+								Select
+							</button>
+							{#if !ws.is_personal}
+								<button type="button" class="danger" onclick={() => removeWorkspace(ws.id)}>
+									Delete
+								</button>
+							{/if}
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</section>
+
+	<section class="stack">
+		<h2>Clients ({clients.length})</h2>
 	{#if clients.length === 0}
 		<p class="muted">No clients yet.</p>
 	{:else}
@@ -357,4 +358,5 @@
 			</tbody>
 		</table>
 	{/if}
-</section>
+	</section>
+</div>
