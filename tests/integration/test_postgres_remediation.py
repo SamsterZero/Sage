@@ -189,3 +189,33 @@ def test_optional_hierarchy_and_cross_workspace_validation(tmp_path: Path) -> No
             },
         )
         assert bad_mom.status_code == 422
+
+
+def test_retry_failed_run_resumes_at_current_stage(tmp_path: Path, postgres_test_url: str) -> None:
+    app = create_app(Settings(data_dir=tmp_path, database_url=postgres_test_url))
+    with TestClient(app) as client:
+        proj = client.post("/api/v1/projects", json={"name": "Retry Test"}).json()
+        run = client.post(f"/api/v1/projects/{proj['id']}/analyses", json={}).json()
+
+        # Queued run cannot be retried yet
+        assert client.post(f"/api/v1/analyses/{run['id']}/retry").status_code == 422
+
+        # Simulate failure at solution_design (stage 2)
+        db = PostgresDatabaseManager(postgres_test_url)
+        try:
+            PostgresAnalysisRunRepository(db).update_state(
+                run["id"],
+                RunStatus.FAILED,
+                AnalysisStage.SOLUTION_DESIGN,
+                error_message="Provider error (timeout): request timed out",
+            )
+        finally:
+            db.close()
+
+        retried = client.post(f"/api/v1/analyses/{run['id']}/retry")
+        assert retried.status_code == 200
+        body = retried.json()
+        assert body["id"] == run["id"]
+        assert body["status"] == "queued"
+        assert body["current_stage"] == "solution_design"
+        assert body["error_message"] is None

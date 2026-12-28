@@ -181,6 +181,22 @@
 		}
 	}
 
+	async function retryFailedRun() {
+		const pid = appStore.activeProject?.id;
+		if (!pid || !activeRun) return;
+		busy = true;
+		try {
+			const retried = await appStore.client.retryAnalysis(activeRun.id);
+			selectedRunId = retried.id;
+			await loadProjectData(pid);
+			toast.success('Retrying run from current stage');
+		} catch (err) {
+			toast.error(toUserErrorMessage(err, 'Failed to retry analysis'));
+		} finally {
+			busy = false;
+		}
+	}
+
 	async function startNewRun(e: SubmitEvent) {
 		e.preventDefault();
 		const pid = appStore.activeProject?.id;
@@ -353,8 +369,12 @@
 
 	const showAttemptStageCol = $derived(new Set(executions.map((e) => e.stage)).size > 1);
 
+	function isTimeoutError(msg: string): boolean {
+		return /timed?\s*out|timeout/i.test(msg);
+	}
+
 	function isConnectionError(msg: string): boolean {
-		return /connect|refused|timed?\s*out|unreachable|failed to query|errno/i.test(msg);
+		return !isTimeoutError(msg) && /connect|refused|unreachable|failed to query|errno/i.test(msg);
 	}
 
 	const solutionStageLocked = $derived(
@@ -449,74 +469,66 @@
 	{/if}
 
 	<!-- 3-Stage Workflow Stepper -->
-	<div class="grid-3">
+	<div class="stage-stepper">
 		<button
 			type="button"
-			class={['stage-tab', activeStageTab === 'problem_analysis' && 'selected']}
+			class={[
+				'stage-node',
+				activeStageTab === 'problem_analysis' && 'selected',
+				problemBriefs.length > 0 && `status-${badgeVariant(problemBriefs[problemBriefs.length - 1].status)}`
+			]}
 			onclick={() => (activeStageTab = 'problem_analysis')}
 		>
-			<div class="stage-tab-header">
-				<span class="row font-semibold">
-					<Bot class="h-4 w-4 text-teal-400" />
-					1. Problem Analysis
-				</span>
-				{#if problemBriefs.length > 0}
-					<Badge variant={badgeVariant(problemBriefs[problemBriefs.length - 1].status)}>
-						{formatStatus(problemBriefs[problemBriefs.length - 1].status)}
-					</Badge>
-				{/if}
-			</div>
-			<div class="stage-tab-desc">Problem Brief &amp; clarification questions</div>
+			<span class="stage-node-top">Problem Analysis</span>
+			<span class="stage-node-icon">
+				<Bot class="h-5 w-5" />
+			</span>
 		</button>
+
+		<div class="stage-connector" aria-hidden="true"></div>
 
 		<button
 			type="button"
 			class={[
-				'stage-tab',
+				'stage-node',
 				activeStageTab === 'solution_design' && 'selected',
-				solutionStageLocked && 'locked'
+				solutionStageLocked && 'locked',
+				solutionDesigns.length > 0 &&
+					`status-${badgeVariant(solutionDesigns[solutionDesigns.length - 1].status)}`
 			]}
 			onclick={() => (activeStageTab = 'solution_design')}
 		>
-			<div class="stage-tab-header">
-				<span class="row font-semibold">
-					<GitBranch class="h-4 w-4 text-teal-400" />
-					2. Solution Design
-				</span>
-				{#if solutionDesigns.length > 0}
-					<Badge variant={badgeVariant(solutionDesigns[solutionDesigns.length - 1].status)}>
-						{formatStatus(solutionDesigns[solutionDesigns.length - 1].status)}
-					</Badge>
-				{:else if solutionStageLocked}
-					<Lock class="h-3.5 w-3.5 text-slate-500" />
+			<span class="stage-node-top">Solution Design</span>
+			<span class="stage-node-icon">
+				{#if solutionStageLocked}
+					<Lock class="h-4 w-4" />
+				{:else}
+					<GitBranch class="h-5 w-5" />
 				{/if}
-			</div>
-			<div class="stage-tab-desc">Alternatives, trade-offs &amp; recommendation</div>
+			</span>
 		</button>
+
+		<div class="stage-connector" aria-hidden="true"></div>
 
 		<button
 			type="button"
 			class={[
-				'stage-tab',
+				'stage-node',
 				activeStageTab === 'implementation_plan' && 'selected',
-				planStageLocked && 'locked'
+				planStageLocked && 'locked',
+				implementationPlans.length > 0 &&
+					`status-${badgeVariant(implementationPlans[implementationPlans.length - 1].status)}`
 			]}
 			onclick={() => (activeStageTab = 'implementation_plan')}
 		>
-			<div class="stage-tab-header">
-				<span class="row font-semibold">
-					<ListChecks class="h-4 w-4 text-teal-400" />
-					3. Implementation Plan
-				</span>
-				{#if implementationPlans.length > 0}
-					<Badge variant={badgeVariant(implementationPlans[implementationPlans.length - 1].status)}>
-						{formatStatus(implementationPlans[implementationPlans.length - 1].status)}
-					</Badge>
-				{:else if planStageLocked}
-					<Lock class="h-3.5 w-3.5 text-slate-500" />
+			<span class="stage-node-top">Implementation Plan</span>
+			<span class="stage-node-icon">
+				{#if planStageLocked}
+					<Lock class="h-4 w-4" />
+				{:else}
+					<ListChecks class="h-5 w-5" />
 				{/if}
-			</div>
-			<div class="stage-tab-desc">Phases, tasks, criteria &amp; export</div>
+			</span>
 		</button>
 	</div>
 
@@ -571,13 +583,20 @@
 				<div class="error-banner stack" style="gap: 0.45rem;">
 					<div class="row" style="justify-content: space-between;">
 						<strong>
-							{isConnectionError(activeRun.error_message)
-								? "Couldn't connect to the model"
-								: 'Run failed'}
+							{isTimeoutError(activeRun.error_message)
+								? 'Model response timed out'
+								: isConnectionError(activeRun.error_message)
+									? "Couldn't connect to the model"
+									: 'Run failed'}
 						</strong>
-						<a href="/settings" class="text-xs font-medium text-[var(--accent)] underline">
-							AI Providers →
-						</a>
+						<div class="row" style="gap: 0.75rem;">
+							<Button variant="secondary" size="sm" onclick={retryFailedRun} disabled={busy}>
+								Retry Run
+							</Button>
+							<a href="/settings" class="text-xs font-medium text-[var(--accent)] underline">
+								AI Providers →
+							</a>
+						</div>
 					</div>
 					<details class="text-xs">
 						<summary class="cursor-pointer opacity-80 hover:opacity-100">Details</summary>
@@ -800,54 +819,93 @@
 {/if}
 
 <style>
-	.stage-tab {
+	.stage-stepper {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		padding: 0.35rem 0;
+	}
+
+	.stage-connector {
+		flex: 1;
+		max-width: 6rem;
+		height: 1px;
+		background: var(--border);
+	}
+
+	.stage-node {
 		display: flex;
 		flex-direction: column;
-		align-items: stretch;
-		justify-content: center;
-		gap: 0.3rem;
-		min-height: 90px;
-		width: 100%;
-		padding: 0.75rem 1rem;
-		border-radius: 12px;
-		border: 1px solid var(--border);
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.5rem 0.9rem;
+		border: 1px solid transparent;
+		border-radius: 0.65rem;
 		background: transparent;
 		color: var(--text);
-		text-align: left;
 		cursor: pointer;
 		transition:
 			border-color 0.15s,
 			background-color 0.15s;
 	}
 
-	.stage-tab:hover {
-		border-color: #475569;
+	.stage-node:hover {
+		background: var(--surface-alt);
 	}
 
-	.stage-tab.locked {
-		background: transparent;
-		border-color: var(--border);
-		color: var(--stage-locked-text);
-	}
-
-	.stage-tab.selected {
+	.stage-node.selected {
 		border-color: var(--accent);
-		background: rgba(20, 184, 166, 0.12);
-		color: var(--stage-selected-text);
+		background: rgba(20, 184, 166, 0.1);
 	}
 
-	.stage-tab-header {
-		display: flex;
+	.stage-node.locked {
+		opacity: 0.6;
+	}
+
+	.stage-node-top {
+		font-size: 0.82rem;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.stage-node-icon {
+		display: inline-flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		width: 100%;
+		justify-content: center;
+		width: 2.5rem;
+		height: 2.5rem;
+		border-radius: 9999px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--accent);
 	}
 
-	.stage-tab-desc {
-		font-size: 0.8rem;
+	.stage-node.selected .stage-node-icon {
+		border-color: var(--accent);
+		background: rgba(20, 184, 166, 0.18);
+	}
+
+	.stage-node.locked .stage-node-icon {
 		color: var(--muted);
-		font-weight: 400;
+	}
+
+	.stage-node.status-ok .stage-node-icon {
+		border-color: #10b981;
+		background: rgba(16, 185, 129, 0.14);
+		color: #34d399;
+	}
+
+	.stage-node.status-warn .stage-node-icon {
+		border-color: #f59e0b;
+		background: rgba(245, 158, 11, 0.14);
+		color: #fbbf24;
+	}
+
+	.stage-node.status-danger .stage-node-icon {
+		border-color: #f43f5e;
+		background: rgba(244, 63, 94, 0.14);
+		color: #fb7185;
 	}
 
 	.run-select {

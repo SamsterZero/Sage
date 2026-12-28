@@ -262,3 +262,20 @@ class AnalysisService:
                     decided_at=ts,
                 )
         return self._runs.update_state(run.id, RunStatus.QUEUED, target_stage)
+
+    def retry_run(self, run_id: str) -> AnalysisRun:
+        """Re-queue a failed or cancelled run at its current stage, preserving prior artifacts."""
+        run = self.get_run(run_id)
+        if run.status not in {RunStatus.FAILED, RunStatus.CANCELLED}:
+            raise ValidationError(
+                "Only failed or cancelled runs can be retried "
+                f"(current status: '{run.status.value}')"
+            )
+        if run.current_stage == AnalysisStage.FINAL_REVIEW:
+            raise ValidationError("Cannot retry a run at final review")
+        return self._runs.update_state(
+            run.id,
+            RunStatus.QUEUED,
+            run.current_stage,
+            error_message=None,
+        )

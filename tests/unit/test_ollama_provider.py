@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from sage.core.exceptions import StorageError, ValidationError
+from sage.core.exceptions import ProviderError, StorageError, ValidationError
 from sage.core.security import utc_now_iso
 from sage.domain.entities import ModelConfiguration
 from sage.domain.enums import ProviderType, RuntimeMode
@@ -239,3 +239,15 @@ def test_ollama_thinking_mode_options_and_legacy_fallback() -> None:
     )
     assert captured[-1]["think"] is True
     assert resp_legacy.raw_metadata["thinking_mode"] == "enabled"
+
+
+def test_ollama_timeout_classified_as_timeout_not_connection() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    provider = OllamaProvider(_make_config(), transport=httpx.MockTransport(handler))
+    with pytest.raises(ProviderError) as exc_info:
+        provider.generate(LLMRequest(messages=[LLMMessage(role="user", content="hello")]))
+    assert exc_info.value.error_kind == "timeout"
+    assert "request timed out" in str(exc_info.value)
+    assert "connection failed" not in str(exc_info.value)

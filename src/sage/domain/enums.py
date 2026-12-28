@@ -39,6 +39,7 @@ class ProviderType(StrEnum):
 
 class ProviderErrorKind(StrEnum):
     CONNECTION = "connection"
+    TIMEOUT = "timeout"
     AUTHENTICATION = "authentication"
     MODEL_NOT_FOUND = "model_not_found"
     UNSUPPORTED_CAPABILITY = "unsupported_capability"

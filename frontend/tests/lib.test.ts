@@ -194,4 +194,45 @@ describe('zod schemas', () => {
 			}).success
 		).toBe(true);
 	});
+
+	test('optional hierarchy client and project endpoints support standalone and reparenting', async () => {
+		const calls: Array<{ url: string; method: string; body: string | null }> = [];
+		const originalFetch = globalThis.fetch;
+		try {
+			globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+				calls.push({
+					url: String(url),
+					method: init?.method ?? 'GET',
+					body: typeof init?.body === 'string' ? init.body : null
+				});
+				return new Response(JSON.stringify([]), {
+					status: 200,
+					headers: { 'Content-Type': 'application/json' }
+				});
+			}) as typeof fetch;
+
+			const api = createSageClient({ baseUrl: 'http://127.0.0.1:8000' });
+			await api.listAllClients();
+			await api.createStandaloneClient({ name: 'Solo Client', workspace_id: null });
+			await api.updateClient('cl-1', { workspace_id: 'ws-2' });
+			await api.listAllProjects({ workspace_id: 'ws-2' });
+			await api.createStandaloneProject({ name: 'Solo Project', workspace_id: null });
+			await api.updateProject('pr-1', { workspace_id: 'ws-2', client_id: 'cl-1' });
+
+			expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+				'GET http://127.0.0.1:8000/api/v1/clients',
+				'POST http://127.0.0.1:8000/api/v1/clients',
+				'PATCH http://127.0.0.1:8000/api/v1/clients/cl-1',
+				'GET http://127.0.0.1:8000/api/v1/projects?workspace_id=ws-2',
+				'POST http://127.0.0.1:8000/api/v1/projects',
+				'PATCH http://127.0.0.1:8000/api/v1/projects/pr-1'
+			]);
+			expect(JSON.parse(calls[5].body ?? '{}')).toEqual({
+				workspace_id: 'ws-2',
+				client_id: 'cl-1'
+			});
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
 });

@@ -32,7 +32,7 @@ export interface Workspace {
 
 export interface Client {
 	id: string;
-	workspace_id: string;
+	workspace_id: string | null;
 	name: string;
 	notes: string | null;
 	created_at: string;
@@ -41,7 +41,7 @@ export interface Client {
 
 export interface Project {
 	id: string;
-	workspace_id: string;
+	workspace_id: string | null;
 	client_id: string | null;
 	name: string;
 	description: string | null;

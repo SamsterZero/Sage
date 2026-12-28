@@ -262,7 +262,7 @@
 	{/if}
 </form>
 
-<div class="card">
+<section class="stack">
 	<h2>Project Sources ({sources.length})</h2>
 	{#if sources.length === 0}
 		<div class="row">
@@ -297,4 +297,4 @@
 			</tbody>
 		</table>
 	{/if}
-</div>
+</section>
