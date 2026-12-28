@@ -32,7 +32,7 @@ stateDiagram-v2
   - **Structured JSON (System of record):** Stored in PostgreSQL `JSONB`, validated against Pydantic contracts, and used for agent-to-agent handoffs, versioning, and approval tracking.
   - **UI Formatted View (Primary experience):** Renders Problem Briefs (summary, stakeholders, numbered `FR`/`NFR` requirements, constraints, assumptions, open questions), Solution Designs (side-by-side **Solution Comparison** table, architecture, pros/cons, trade-offs, risks), and Implementation Plans (phases, tasks, acceptance criteria, estimates). Toggle **Raw JSON** anytime.
   - **Markdown Export (Documentation):** Click **Copy .md** or **Export .md** on any artifact (or export the full project bundle) for downloadable reports, GitHub, and Notion.
-- **Source References:** Every artifact displays the cited `source_name`, `chunk_id`, `location`, and `excerpt` from your project sources.
+- **Source References & Grounding:** Every artifact displays the cited `source_name`, `chunk_id`, `location`, and `excerpt` from your project sources. Untrusted document and input text is isolated in `<untrusted_source_data>` delimiters, and `HarnessRunner` validates every generated `SourceReference` (`source_id`, `chunk_id`, `source_name`) against the supplied context chunks.
 - **Edit & Save Revision:** Click **Edit & Save Revision** to modify the artifact JSON directly. Saving creates a new immutable version (`v2`, `v3`, ...) with `created_by: user`, marks the previous version `superseded`, and moves the active `pending` approval to the new version.
 - **Compare Versions:** When multiple versions exist, select a prior version in **Compare against** to inspect field-by-field additions, removals, and changes.
 

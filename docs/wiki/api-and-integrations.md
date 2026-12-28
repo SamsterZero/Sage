@@ -12,7 +12,7 @@ sequenceDiagram
 
     Client->>API: POST /integrations/mom/ingest
     API->>DB: Save raw file + TSVECTOR chunks + optional AnalysisRun
-    Worker->>DB: Claim queued run (BEGIN IMMEDIATE)
+    Worker->>DB: Claim queued run (FOR UPDATE SKIP LOCKED)
     Worker->>Provider: Generate structured JSON
     Worker->>DB: Save AgentArtifact + Pending Approval
     Client->>API: POST /approvals/{id}/decide (approved)
@@ -26,8 +26,8 @@ sequenceDiagram
 |---|---|---|
 | Health | `GET /api/v1/health` | API and PostgreSQL connectivity status |
 | Workspaces | `GET/POST /workspaces`, `GET/PATCH/DELETE /workspaces/{id}` | Workspace lifecycle |
-| Clients | `GET/POST /workspaces/{id}/clients`, `GET/PATCH/DELETE /clients/{id}` | Client management within a workspace |
-| Projects | `GET/POST /workspaces/{id}/projects`, `GET/PATCH/DELETE /projects/{id}`, `GET /projects/{id}/export` | Project lifecycle and JSON/Markdown export |
+| Clients | `GET/POST /clients`, `GET/POST /workspaces/{id}/clients`, `GET/PATCH/DELETE /clients/{id}` | Optional client folder management and reparenting |
+| Projects | `GET/POST /projects`, `GET/POST /workspaces/{id}/projects`, `GET/PATCH/DELETE /projects/{id}`, `GET /projects/{id}/export` | Project lifecycle, reparenting, and JSON/Markdown export |
 | Problems | `POST /problems` | Zero-friction problem intake (auto workspace/project + multi-file upload) |
 | Sources | `GET/POST /projects/{id}/sources/manual`, `POST .../upload`, `GET .../search`, `GET/DELETE /sources/{id}` | Ingestion, deduplication, and full-text search |
 | Models | `GET /models/providers`, `GET/POST /models`, `GET/PATCH/DELETE /models/{id}`, `POST .../health`, `GET .../discover`, `PUT /models/assignments/{agent}` | Multi-provider config, discovery, and per-agent assignment |

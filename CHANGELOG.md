@@ -4,6 +4,12 @@ All notable changes to SAGE are documented in this file.
 
 ## Unreleased
 
+### Consolidated Code Review Remediation
+- **Deployment & CI:** Restored optional `local-ollama` Compose profile (`deploy/compose.yaml`), commented out localhost `SAGE_OLLAMA_ENDPOINT` in `.env.example`, added dynamic Nginx DNS resolution (`deploy/nginx-resolver.sh`, `deploy/nginx.conf`), updated API `HEALTHCHECK` to probe `SAGE_PORT`, updated `seed_defaults` to sync persisted default Ollama endpoints, and replaced `dorny/paths-filter@v3` in `.github/workflows/ci.yaml` with `git diff` + `git fetch` fallback and mandatory PostgreSQL integration tests.
+- **Agent Security:** Wrapped untrusted project metadata, source chunks, clarification answers, and reviewer notes in `<untrusted_source_data>` / `<source_chunk>` delimiters with tag neutralization (`src/sage/agents/prompts.py`), and added `validate_source_references` in `HarnessRunner` to reject fabricated or mismatched `source_id`/`chunk_id`/`source_name` citations.
+- **Optional Hierarchy & Ownership:** Added migration `002_optional_hierarchy.sql` so `Workspace -> Client -> Project` are optional organizational folders (`ON DELETE SET NULL`), added top-level `/api/v1/clients` and `/api/v1/projects` endpoints with reparenting via `PATCH`, and enforced cross-workspace ownership validation in `ProjectService` and `IntegrationService.ingest_mom_transcript`.
+- **PostgreSQL & Providers:** Added atomic `create_next_version` using `pg_advisory_xact_lock`, guaranteed `db.close()` on startup migration/seeding failure, restricted UI/runner `thinking_mode` controls to `ollama` (recording `effective_thinking_mode: "unsupported"` for other providers), and removed duplicate API-key checks and outdated SQLite references.
+
 ### Live Streaming & Thinking Mode Controls
 - Added `GET /api/v1/analyses/{run_id}/stream` Server-Sent Events (SSE) endpoint (`src/sage/api/v1/analyses.py`) and `streamAnalysis` client subscription (`frontend/src/lib/api.ts`, `frontend/src/routes/projects/[id]/+page.svelte`) for automatic live updates during `queued`/`running` runs.
 - Exposed three-state **Thinking Mode** (`Auto`, `Enabled`, `Disabled`) in **Settings → AI Providers** (`AIProvidersSection.svelte`, `OllamaProvider`) and recorded `thinking_mode` + `effective_thinking_mode` in `AgentExecution.model_snapshot` (`HarnessRunner`) and the run attempts table.
