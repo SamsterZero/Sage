@@ -292,7 +292,7 @@
 		{/if}
 
 		{#if pendingApproval}
-			<div class="card" style="background: var(--surface-alt);">
+			<section class="stack" style="padding-top: 0.75rem; border-top: 1px solid var(--border);">
 				<h3>Human Approval Gate</h3>
 				<div class="stack">
 					{#if openQuestions.length > 0}
@@ -337,7 +337,7 @@
 						</Button>
 					</div>
 				</div>
-			</div>
+			</section>
 		{/if}
 	{/if}
 </Card>

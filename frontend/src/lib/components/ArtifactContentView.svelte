@@ -66,26 +66,29 @@
 	const risks = $derived(asRecordList(content.risks));
 </script>
 
-<div class="stack" style="gap: 1rem;">
+<div class="card stack" style="background: var(--bg); gap: 0;">
 	{#if artifactType === 'problem_brief'}
-		{#if execSummary}
-			<div class="card" style="background: var(--bg);">
-				<h4 class="section-heading">Executive Summary</h4>
-				<p class="prose-block">{execSummary}</p>
-			</div>
-		{/if}
-
-		{#if currentSituation}
-			<div class="card" style="background: var(--bg);">
-				<h4 class="section-heading">Current Situation</h4>
-				<p class="prose-block">{currentSituation}</p>
+		{#if execSummary || currentSituation}
+			<div class="section-block stack" style="gap: 1.25rem;">
+				{#if execSummary}
+					<div>
+						<h4 class="section-heading">Executive Summary</h4>
+						<p class="prose-block">{execSummary}</p>
+					</div>
+				{/if}
+				{#if currentSituation}
+					<div>
+						<h4 class="section-heading">Current Situation</h4>
+						<p class="prose-block">{currentSituation}</p>
+					</div>
+				{/if}
 			</div>
 		{/if}
 
 		{#if problems.length > 0 || objectives.length > 0}
-			<div class="grid-2">
+			<div class="section-block grid-2">
 				{#if problems.length > 0}
-					<div class="card" style="background: var(--bg);">
+					<div>
 						<h4 class="section-heading">Identified Problems</h4>
 						<ul class="clean-list">
 							{#each problems as item (item)}
@@ -95,7 +98,7 @@
 					</div>
 				{/if}
 				{#if objectives.length > 0}
-					<div class="card" style="background: var(--bg);">
+					<div>
 						<h4 class="section-heading">Business Objectives</h4>
 						<ul class="clean-list">
 							{#each objectives as item (item)}
@@ -108,12 +111,12 @@
 		{/if}
 
 		{#if stakeholders.length > 0}
-			<div class="card" style="background: var(--bg);">
+			<div class="section-block">
 				<h4 class="section-heading">Stakeholders</h4>
-				<div class="grid-2">
+				<div class="stack" style="gap: 0;">
 					{#each stakeholders as st, i (asText(st.name_or_role) || String(i))}
 						{@const interests = asStringList(st.interests)}
-						<div class="subcard">
+						<div class="divided-item">
 							<div class="row" style="justify-content: space-between;">
 								<strong>{asText(st.name_or_role) || 'Stakeholder'}</strong>
 								{#if asText(st.influence)}
@@ -133,52 +136,62 @@
 			</div>
 		{/if}
 
-		{#if funcReqs.length > 0}
-			<div class="card" style="background: var(--bg);">
-				<h4 class="section-heading">Functional Requirements</h4>
-				<div class="stack" style="gap: 0.5rem;">
-					{#each funcReqs as req, i (asText(req.id) || String(i))}
-						<div class="subcard row" style="justify-content: space-between; align-items: flex-start;">
-							<div style="flex: 1;">
-								{#if asText(req.id)}
-									<Badge>{asText(req.id)}</Badge>
-								{/if}
-								<span style="margin-left: 0.35rem;">{asText(req.description)}</span>
-							</div>
-							{#if asText(req.priority)}
-								<Badge>{asText(req.priority)}</Badge>
-							{/if}
+		{#if funcReqs.length > 0 || nonFuncReqs.length > 0}
+			<div class="section-block stack" style="gap: 1.25rem;">
+				{#if funcReqs.length > 0}
+					<div>
+						<h4 class="section-heading">Functional Requirements</h4>
+						<div class="stack" style="gap: 0;">
+							{#each funcReqs as req, i (asText(req.id) || String(i))}
+								<div
+									class="divided-item row"
+									style="justify-content: space-between; align-items: flex-start;"
+								>
+									<div style="flex: 1;">
+										{#if asText(req.id)}
+											<Badge>{asText(req.id)}</Badge>
+										{/if}
+										<span style="margin-left: 0.35rem;">{asText(req.description)}</span>
+									</div>
+									{#if asText(req.priority)}
+										<Badge>{asText(req.priority)}</Badge>
+									{/if}
+								</div>
+							{/each}
 						</div>
-					{/each}
-				</div>
-			</div>
-		{/if}
+					</div>
+				{/if}
 
-		{#if nonFuncReqs.length > 0}
-			<div class="card" style="background: var(--bg);">
-				<h4 class="section-heading">Non-Functional Requirements</h4>
-				<div class="stack" style="gap: 0.5rem;">
-					{#each nonFuncReqs as req, i (asText(req.id) || String(i))}
-						<div class="subcard row" style="justify-content: space-between; align-items: flex-start;">
-							<div style="flex: 1;">
-								{#if asText(req.id)}
-									<Badge>{asText(req.id)}</Badge>
-								{/if}
-								<span style="margin-left: 0.35rem;">{asText(req.description)}</span>
-							</div>
-							{#if asText(req.priority)}
-								<Badge>{asText(req.priority)}</Badge>
-							{/if}
+				{#if nonFuncReqs.length > 0}
+					<div>
+						<h4 class="section-heading">Non-Functional Requirements</h4>
+						<div class="stack" style="gap: 0;">
+							{#each nonFuncReqs as req, i (asText(req.id) || String(i))}
+								<div
+									class="divided-item row"
+									style="justify-content: space-between; align-items: flex-start;"
+								>
+									<div style="flex: 1;">
+										{#if asText(req.id)}
+											<Badge>{asText(req.id)}</Badge>
+										{/if}
+										<span style="margin-left: 0.35rem;">{asText(req.description)}</span>
+									</div>
+									{#if asText(req.priority)}
+										<Badge>{asText(req.priority)}</Badge>
+									{/if}
+								</div>
+							{/each}
 						</div>
-					{/each}
-				</div>
+					</div>
+				{/if}
 			</div>
 		{/if}
 
 		{#if constraints.length > 0 || assumptions.length > 0}
-			<div class="grid-2">
+			<div class="section-block grid-2">
 				{#if constraints.length > 0}
-					<div class="card" style="background: var(--bg);">
+					<div>
 						<h4 class="section-heading">Constraints</h4>
 						<ul class="clean-list">
 							{#each constraints as item (item)}
@@ -188,7 +201,7 @@
 					</div>
 				{/if}
 				{#if assumptions.length > 0}
-					<div class="card" style="background: var(--bg);">
+					<div>
 						<h4 class="section-heading">Assumptions</h4>
 						<ul class="clean-list">
 							{#each assumptions as item (item)}
@@ -201,9 +214,9 @@
 		{/if}
 
 		{#if openQuestions.length > 0 || contradictions.length > 0}
-			<div class="grid-2">
+			<div class="section-block grid-2">
 				{#if openQuestions.length > 0}
-					<div class="card" style="background: var(--bg);">
+					<div>
 						<h4 class="section-heading">Open Questions</h4>
 						<ul class="clean-list">
 							{#each openQuestions as q (q)}
@@ -213,7 +226,7 @@
 					</div>
 				{/if}
 				{#if contradictions.length > 0}
-					<div class="card" style="background: var(--bg);">
+					<div>
 						<h4 class="section-heading">Contradictions & Gaps</h4>
 						<ul class="clean-list">
 							{#each contradictions as item (item)}
@@ -226,7 +239,7 @@
 		{/if}
 	{:else if artifactType === 'solution_design'}
 		{#if recommended}
-			<div class="card" style="background: var(--bg); border-color: var(--accent);">
+			<div class="section-block">
 				<div class="row" style="justify-content: space-between; margin-bottom: 0.4rem;">
 					<h4 class="section-heading" style="margin: 0;">Recommended Approach</h4>
 					<div class="row" style="gap: 0.35rem;">
@@ -284,58 +297,65 @@
 			</div>
 		{/if}
 
-		{#if justification}
-			<div class="card" style="background: var(--bg);">
-				<h4 class="section-heading">Justification</h4>
-				<p class="prose-block">{justification}</p>
-			</div>
-		{/if}
-
-		{#if architecture}
-			<div class="card" style="background: var(--bg);">
-				<h4 class="section-heading">Architecture</h4>
-				<p class="prose-block">{architecture}</p>
+		{#if justification || architecture}
+			<div class="section-block stack" style="gap: 1.25rem;">
+				{#if justification}
+					<div>
+						<h4 class="section-heading">Justification</h4>
+						<p class="prose-block">{justification}</p>
+					</div>
+				{/if}
+				{#if architecture}
+					<div>
+						<h4 class="section-heading">Architecture</h4>
+						<p class="prose-block">{architecture}</p>
+					</div>
+				{/if}
 			</div>
 		{/if}
 
 		{#if techRecs.length > 0 || comparisonCriteria.length > 0 || tradeOffs.length > 0}
-			<div class="grid-2">
-				{#if techRecs.length > 0}
-					<div class="card" style="background: var(--bg);">
-						<h4 class="section-heading">Technology Recommendations</h4>
-						<ul class="clean-list">
-							{#each techRecs as item (item)}
-								<li>{item}</li>
-							{/each}
-						</ul>
+			<div class="section-block stack" style="gap: 1.25rem;">
+				{#if techRecs.length > 0 || tradeOffs.length > 0}
+					<div class="grid-2">
+						{#if techRecs.length > 0}
+							<div>
+								<h4 class="section-heading">Technology Recommendations</h4>
+								<ul class="clean-list">
+									{#each techRecs as item (item)}
+										<li>{item}</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+						{#if tradeOffs.length > 0}
+							<div>
+								<h4 class="section-heading">Trade-Offs</h4>
+								<ul class="clean-list">
+									{#each tradeOffs as item (item)}
+										<li>{item}</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
 					</div>
 				{/if}
-				{#if tradeOffs.length > 0}
-					<div class="card" style="background: var(--bg);">
-						<h4 class="section-heading">Trade-Offs</h4>
+				{#if comparisonCriteria.length > 0}
+					<div>
+						<h4 class="section-heading">Comparison Criteria</h4>
 						<ul class="clean-list">
-							{#each tradeOffs as item (item)}
+							{#each comparisonCriteria as item (item)}
 								<li>{item}</li>
 							{/each}
 						</ul>
 					</div>
 				{/if}
 			</div>
-			{#if comparisonCriteria.length > 0}
-				<div class="card" style="background: var(--bg);">
-					<h4 class="section-heading">Comparison Criteria</h4>
-					<ul class="clean-list">
-						{#each comparisonCriteria as item (item)}
-							<li>{item}</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
 		{/if}
 
 		{#if alternatives.length > 0}
 			{#if recommended}
-				<div class="card" style="background: var(--bg);">
+				<div class="section-block">
 					<h4 class="section-heading">Solution Comparison</h4>
 					<table>
 						<thead>
@@ -372,11 +392,11 @@
 				</div>
 			{/if}
 
-			<div class="card" style="background: var(--bg);">
+			<div class="section-block">
 				<h4 class="section-heading">Alternative Approaches</h4>
-				<div class="stack" style="gap: 0.6rem;">
+				<div class="stack" style="gap: 0;">
 					{#each alternatives as alt, i (asText(alt.id) || asText(alt.name) || String(i))}
-						<div class="subcard">
+						<div class="divided-item">
 							<div class="row" style="justify-content: space-between;">
 								<strong>{asText(alt.name) || `Option ${i + 1}`}</strong>
 								{#if asText(alt.category)}
@@ -417,11 +437,11 @@
 		{/if}
 
 		{#if risks.length > 0}
-			<div class="card" style="background: var(--bg);">
+			<div class="section-block">
 				<h4 class="section-heading">Risks</h4>
-				<div class="stack" style="gap: 0.5rem;">
+				<div class="stack" style="gap: 0;">
 					{#each risks as risk, i (asText(risk.description) || String(i))}
-						<div class="subcard">
+						<div class="divided-item">
 							<div class="row" style="justify-content: space-between;">
 								<span>{asText(risk.description)}</span>
 								<div class="row" style="gap: 0.3rem;">
@@ -445,9 +465,9 @@
 		{/if}
 	{:else if artifactType === 'implementation_plan'}
 		{#if planObjectives.length > 0 || prerequisites.length > 0}
-			<div class="grid-2">
+			<div class="section-block grid-2">
 				{#if planObjectives.length > 0}
-					<div class="card" style="background: var(--bg);">
+					<div>
 						<h4 class="section-heading">Objectives</h4>
 						<ul class="clean-list">
 							{#each planObjectives as item (item)}
@@ -457,7 +477,7 @@
 					</div>
 				{/if}
 				{#if prerequisites.length > 0}
-					<div class="card" style="background: var(--bg);">
+					<div>
 						<h4 class="section-heading">Prerequisites</h4>
 						<ul class="clean-list">
 							{#each prerequisites as item (item)}
@@ -470,18 +490,18 @@
 		{/if}
 
 		{#if estimatesText}
-			<div class="card" style="background: var(--bg);">
+			<div class="section-block">
 				<h4 class="section-heading">Estimates & Confidence</h4>
 				<p class="prose-block">{estimatesText}</p>
 			</div>
 		{/if}
 
 		{#if phases.length > 0}
-			<div class="card" style="background: var(--bg);">
+			<div class="section-block">
 				<h4 class="section-heading">Phases</h4>
-				<div class="stack" style="gap: 0.5rem;">
+				<div class="stack" style="gap: 0;">
 					{#each phases as phase, i (asText(phase.id) || String(i))}
-						<div class="subcard">
+						<div class="divided-item">
 							<div class="row">
 								{#if asText(phase.id)}
 									<Badge>{asText(phase.id)}</Badge>
@@ -505,11 +525,11 @@
 		{/if}
 
 		{#if tasks.length > 0}
-			<div class="card" style="background: var(--bg);">
+			<div class="section-block">
 				<h4 class="section-heading">Tasks</h4>
-				<div class="stack" style="gap: 0.5rem;">
+				<div class="stack" style="gap: 0;">
 					{#each tasks as task, i (asText(task.id) || String(i))}
-						<div class="subcard">
+						<div class="divided-item">
 							<div class="row" style="justify-content: space-between;">
 								<div class="row">
 									{#if asText(task.id)}
@@ -546,46 +566,50 @@
 		{/if}
 
 		{#if deliverables.length > 0 || acceptanceCriteria.length > 0 || dependencies.length > 0}
-			<div class="grid-2">
-				{#if deliverables.length > 0}
-					<div class="card" style="background: var(--bg);">
-						<h4 class="section-heading">Deliverables</h4>
-						<ul class="clean-list">
-							{#each deliverables as item (item)}
-								<li>{item}</li>
-							{/each}
-						</ul>
+			<div class="section-block stack" style="gap: 1.25rem;">
+				{#if deliverables.length > 0 || acceptanceCriteria.length > 0}
+					<div class="grid-2">
+						{#if deliverables.length > 0}
+							<div>
+								<h4 class="section-heading">Deliverables</h4>
+								<ul class="clean-list">
+									{#each deliverables as item (item)}
+										<li>{item}</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+						{#if acceptanceCriteria.length > 0}
+							<div>
+								<h4 class="section-heading">Acceptance Criteria</h4>
+								<ul class="clean-list">
+									{#each acceptanceCriteria as item (item)}
+										<li>{item}</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
 					</div>
 				{/if}
-				{#if acceptanceCriteria.length > 0}
-					<div class="card" style="background: var(--bg);">
-						<h4 class="section-heading">Acceptance Criteria</h4>
+				{#if dependencies.length > 0}
+					<div>
+						<h4 class="section-heading">Dependencies</h4>
 						<ul class="clean-list">
-							{#each acceptanceCriteria as item (item)}
+							{#each dependencies as item (item)}
 								<li>{item}</li>
 							{/each}
 						</ul>
 					</div>
 				{/if}
 			</div>
-			{#if dependencies.length > 0}
-				<div class="card" style="background: var(--bg);">
-					<h4 class="section-heading">Dependencies</h4>
-					<ul class="clean-list">
-						{#each dependencies as item (item)}
-							<li>{item}</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
 		{/if}
 
 		{#if risks.length > 0}
-			<div class="card" style="background: var(--bg);">
+			<div class="section-block">
 				<h4 class="section-heading">Risks</h4>
-				<div class="stack" style="gap: 0.5rem;">
+				<div class="stack" style="gap: 0;">
 					{#each risks as risk, i (asText(risk.description) || String(i))}
-						<div class="subcard">
+						<div class="divided-item">
 							<div class="row" style="justify-content: space-between;">
 								<span>{asText(risk.description)}</span>
 								<div class="row" style="gap: 0.3rem;">
@@ -629,14 +653,30 @@
 		padding-left: 1.15rem;
 		display: flex;
 		flex-direction: column;
-		gap: 0.3rem;
+		gap: 0.35rem;
 		font-size: 0.9rem;
 		line-height: 1.45;
 	}
-	.subcard {
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 0.45rem;
-		padding: 0.65rem 0.75rem;
+	.clean-list li + li {
+		border-top: 1px solid var(--border);
+		padding-top: 0.35rem;
+	}
+	.divided-item {
+		padding: 0.55rem 0;
+	}
+	.divided-item + .divided-item {
+		border-top: 1px solid var(--border);
+	}
+	.section-block {
+		padding: 0;
+	}
+	.section-block + .section-block {
+		margin-top: 1.25rem;
+	}
+	@media (min-width: 720px) {
+		.grid-2 > div:nth-child(2) {
+			border-left: 1px solid var(--border);
+			padding-left: 1rem;
+		}
 	}
 </style>
