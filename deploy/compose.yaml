@@ -3,6 +3,9 @@ services:
     image: docker.io/library/postgres:17-alpine
     container_name: sage-postgres
     restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: false
     environment:
       POSTGRES_USER: ${SAGE_DB_USER:-sage}
       POSTGRES_PASSWORD: ${SAGE_DB_PASSWORD:-sage}
@@ -15,6 +18,22 @@ services:
       timeout: 5s
       retries: 5
 
+  ollama:
+    image: docker.io/ollama/ollama:latest
+    container_name: sage-ollama
+    restart: unless-stopped
+    cpus: "2.0"
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "5m"
+      OLLAMA_FLASH_ATTENTION: "true"
+      OLLAMA_KV_CACHE_TYPE: "q8_0"
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
   sage-api:
     build:
       context: ..
@@ -24,22 +43,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      ollama:
+        condition: service_started
+    env_file:
+      - path: ../.env
+        required: false
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      SAGE_ENV: ${SAGE_ENV:-production}
-      SAGE_LOG_LEVEL: ${SAGE_LOG_LEVEL:-ERROR}
-      SAGE_DATABASE_URL: ${SAGE_DATABASE_URL:-postgresql://${SAGE_DB_USER:-sage}:${SAGE_DB_PASSWORD:-sage}@postgres:5432/${SAGE_DB_NAME:-sage}}
+      SAGE_DATABASE_URL: postgresql://${SAGE_DB_USER:-sage}:${SAGE_DB_PASSWORD:-sage}@postgres:5432/${SAGE_DB_NAME:-sage}
       SAGE_DATA_DIR: /data
       SAGE_HOST: 0.0.0.0
       SAGE_PORT: 8000
-      SAGE_API_KEY: ${SAGE_API_KEY:-}
-      SAGE_ALLOW_UNAUTHENTICATED_REMOTE: ${SAGE_ALLOW_UNAUTHENTICATED_REMOTE:-false}
-      SAGE_ALLOWED_MODEL_HOSTS: ${SAGE_ALLOWED_MODEL_HOSTS:-localhost,127.0.0.1,::1,ollama,host.containers.internal,host.docker.internal}
-      SAGE_CORS_ORIGINS: ${SAGE_CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
-      SAGE_OLLAMA_ENDPOINT: ${SAGE_OLLAMA_ENDPOINT:-http://host.containers.internal:11434}
-      SAGE_DEFAULT_MODEL: ${SAGE_DEFAULT_MODEL:-qwen3:4b}
-      SAGE_DEFAULT_CONTEXT_WINDOW: ${SAGE_DEFAULT_CONTEXT_WINDOW:-8192}
+      SAGE_OLLAMA_ENDPOINT: http://ollama:11434
     extra_hosts:
       - "host.containers.internal:host-gateway"
     volumes:
@@ -65,15 +81,15 @@ services:
         condition: service_healthy
       sage-api:
         condition: service_healthy
+      ollama:
+        condition: service_started
+    env_file:
+      - path: ../.env
+        required: false
     environment:
-      SAGE_ENV: ${SAGE_ENV:-production}
-      SAGE_LOG_LEVEL: ${SAGE_LOG_LEVEL:-ERROR}
-      SAGE_DATABASE_URL: ${SAGE_DATABASE_URL:-postgresql://${SAGE_DB_USER:-sage}:${SAGE_DB_PASSWORD:-sage}@postgres:5432/${SAGE_DB_NAME:-sage}}
+      SAGE_DATABASE_URL: postgresql://${SAGE_DB_USER:-sage}:${SAGE_DB_PASSWORD:-sage}@postgres:5432/${SAGE_DB_NAME:-sage}
       SAGE_DATA_DIR: /data
-      SAGE_ALLOWED_MODEL_HOSTS: ${SAGE_ALLOWED_MODEL_HOSTS:-localhost,127.0.0.1,::1,ollama,host.containers.internal,host.docker.internal}
-      SAGE_OLLAMA_ENDPOINT: ${SAGE_OLLAMA_ENDPOINT:-http://host.containers.internal:11434}
-      SAGE_DEFAULT_MODEL: ${SAGE_DEFAULT_MODEL:-qwen3:4b}
-      SAGE_DEFAULT_CONTEXT_WINDOW: ${SAGE_DEFAULT_CONTEXT_WINDOW:-8192}
+      SAGE_OLLAMA_ENDPOINT: http://ollama:11434
     extra_hosts:
       - "host.containers.internal:host-gateway"
     volumes:
@@ -92,18 +108,7 @@ services:
       sage-api:
         condition: service_healthy
     ports:
-      - "8080:8080"
-
-  ollama:
-    image: docker.io/ollama/ollama:latest
-    container_name: sage-ollama
-    profiles:
-      - local-ollama
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
+      - "127.0.0.1:8080:8080"
 
 volumes:
   postgres_data:

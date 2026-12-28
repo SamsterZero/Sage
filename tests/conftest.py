@@ -29,6 +29,8 @@ def _normalize_dsn(url: str) -> str:
 @pytest.fixture(scope="session", autouse=True)
 def postgres_test_url() -> Generator[str | None, None, None]:
     """Provide a live PostgreSQL DSN via SAGE_TEST_DATABASE_URL or testcontainers."""
+    # Ensure local .env SAGE_API_KEY does not leak into integration tests.
+    os.environ["SAGE_API_KEY"] = ""
     existing = os.environ.get("SAGE_TEST_DATABASE_URL")
     if existing:
         dsn = _normalize_dsn(existing)

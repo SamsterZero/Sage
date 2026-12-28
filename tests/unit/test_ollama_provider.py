@@ -175,6 +175,11 @@ def test_ollama_context_window_overrides_stale_num_ctx_and_rejects_malformed_cha
     provider.generate(LLMRequest(messages=[LLMMessage(role="user", content="hello")]))
     assert captured[0]["options"] == {"temperature": 0.3, "num_ctx": 16384}
 
+    provider.generate(
+        LLMRequest(messages=[LLMMessage(role="user", content="hello")], force_json=True)
+    )
+    assert captured[1]["think"] is False
+
     def bad_chat_handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"message": "not-a-dict"})
 

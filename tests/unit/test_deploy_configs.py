@@ -27,8 +27,9 @@ def test_compose_yaml_services_and_volumes() -> None:
     assert "healthcheck" in services["sage-api"]
     assert services["sage-api"]["environment"]["SAGE_HOST"] == "0.0.0.0"
 
-    # ollama is opt-in via profile so Podman/Docker/Ollama are never mandatory
-    assert "local-ollama" in services["ollama"]["profiles"]
+    # ollama starts with the default Compose stack and binds loopback only
+    assert "127.0.0.1:11434:11434" in services["ollama"]["ports"]
+    assert services["sage-api"]["environment"]["SAGE_OLLAMA_ENDPOINT"] == "http://ollama:11434"
 
 
 def test_containerfiles_nginx_and_env_example() -> None:
