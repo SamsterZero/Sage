@@ -23,16 +23,14 @@ from sage.api.v1 import (
     workspaces,
 )
 from sage.core.config import Settings
-from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
+from sage.core.exceptions import ConflictError, NotFoundError, ProviderError, ValidationError
 from sage.core.logging import configure_logging, get_logger
+from sage.storage.factory import create_database_manager
 from sage.storage.filestore import FileStore
-from sage.storage.sqlite.connection import DatabaseManager
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
-    if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
-        raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
     if not cfg.is_loopback_host() and not cfg.api_key and not cfg.allow_unauthenticated_remote:
         raise ValidationError("SAGE_API_KEY must be configured when binding to a non-loopback host")
     configure_logging(cfg.resolved_log_level(), env=cfg.env)
@@ -41,14 +39,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         cfg.ensure_directories()
-        db = DatabaseManager(cfg.resolved_db_path)
-        applied = db.migrate()
-        db.seed_defaults(cfg)
-        app.state.settings = cfg
-        app.state.db = db
-        app.state.filestore = FileStore(cfg.resolved_files_dir, cfg.resolved_artifacts_dir)
-        logger.info("SAGE API initialized", extra={"extra_data": {"applied_migrations": applied}})
-        yield
+        db = create_database_manager(cfg)
+        try:
+            applied = db.migrate()
+            db.seed_defaults(cfg)
+            app.state.settings = cfg
+            app.state.db = db
+            app.state.filestore = FileStore(cfg.resolved_files_dir, cfg.resolved_artifacts_dir)
+            logger.info(
+                "SAGE API initialized",
+                extra={"extra_data": {"applied_migrations": applied}},
+            )
+            yield
+        finally:
+            db.close()
 
     app = FastAPI(title="SAGE API", version=__version__, lifespan=lifespan)
 
@@ -74,6 +78,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def validation_handler(_: Request, exc: ValidationError) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(ProviderError)
+    async def provider_error_handler(_: Request, exc: ProviderError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_502_BAD_GATEWAY,
             content={"detail": str(exc)},
         )
 

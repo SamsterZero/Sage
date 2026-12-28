@@ -150,21 +150,20 @@ class AnalysisService:
             )
 
         self._artifacts.update_status(existing.id, ArtifactStatus.SUPERSEDED)
-        new_art = AgentArtifact(
-            id=new_id(),
-            execution_id=existing.execution_id,
-            artifact_type=existing.artifact_type,
-            version=self._artifacts.next_version(
-                existing.execution_id, existing.artifact_type.value
-            ),
-            parent_artifact_id=existing.id,
-            created_by=ArtifactCreator.USER,
-            schema_version=existing.schema_version,
-            content=content,
-            status=ArtifactStatus.PENDING_APPROVAL,
-            created_at=ts,
+        new_art = self._artifacts.create_next_version(
+            AgentArtifact(
+                id=new_id(),
+                execution_id=existing.execution_id,
+                artifact_type=existing.artifact_type,
+                version=1,
+                parent_artifact_id=existing.id,
+                created_by=ArtifactCreator.USER,
+                schema_version=existing.schema_version,
+                content=content,
+                status=ArtifactStatus.PENDING_APPROVAL,
+                created_at=ts,
+            )
         )
-        self._artifacts.create(new_art)
         self._approvals.create(
             Approval(
                 id=new_id(),

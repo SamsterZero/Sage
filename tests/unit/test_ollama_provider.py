@@ -175,9 +175,67 @@ def test_ollama_context_window_overrides_stale_num_ctx_and_rejects_malformed_cha
     provider.generate(LLMRequest(messages=[LLMMessage(role="user", content="hello")]))
     assert captured[0]["options"] == {"temperature": 0.3, "num_ctx": 16384}
 
+    provider.generate(
+        LLMRequest(messages=[LLMMessage(role="user", content="hello")], force_json=True)
+    )
+    assert captured[1]["think"] is False
+
     def bad_chat_handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"message": "not-a-dict"})
 
     bad_provider = OllamaProvider(cfg, transport=httpx.MockTransport(bad_chat_handler))
     with pytest.raises(StorageError):
         bad_provider.generate(LLMRequest(messages=[LLMMessage(role="user", content="hello")]))
+
+
+def test_ollama_thinking_mode_options_and_legacy_fallback() -> None:
+    captured: list[dict[str, object]] = []
+
+    def ok_handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"message": {"content": "ok"}})
+
+    transport = httpx.MockTransport(ok_handler)
+
+    # Auto (default): omits think for plain text, disables for structured JSON on qwen3
+    auto_cfg = _make_config().model_copy(update={"provider_config": {"thinking_mode": "auto"}})
+    auto_provider = OllamaProvider(auto_cfg, transport=transport)
+    resp_plain = auto_provider.generate(
+        LLMRequest(messages=[LLMMessage(role="user", content="hello")])
+    )
+    assert "think" not in captured[-1]
+    assert resp_plain.raw_metadata["thinking_mode"] == "default"
+
+    resp_json = auto_provider.generate(
+        LLMRequest(messages=[LLMMessage(role="user", content="hello")], force_json=True)
+    )
+    assert captured[-1]["think"] is False
+    assert resp_json.raw_metadata["thinking_mode"] == "disabled"
+
+    # Enabled: forces think=True even for structured JSON
+    enabled_cfg = _make_config().model_copy(
+        update={"provider_config": {"thinking_mode": "enabled"}}
+    )
+    resp_enabled = OllamaProvider(enabled_cfg, transport=transport).generate(
+        LLMRequest(messages=[LLMMessage(role="user", content="hello")], force_json=True)
+    )
+    assert captured[-1]["think"] is True
+    assert resp_enabled.raw_metadata["thinking_mode"] == "enabled"
+
+    # Disabled: forces think=False even on non-thinking model + plain text
+    disabled_cfg = _make_config(model_identifier="llama3.2").model_copy(
+        update={"provider_config": {"thinking_mode": "disabled"}}
+    )
+    resp_disabled = OllamaProvider(disabled_cfg, transport=transport).generate(
+        LLMRequest(messages=[LLMMessage(role="user", content="hello")])
+    )
+    assert captured[-1]["think"] is False
+    assert resp_disabled.raw_metadata["thinking_mode"] == "disabled"
+
+    # Legacy boolean provider_config["think"] still honored
+    legacy_cfg = _make_config().model_copy(update={"provider_config": {"think": True}})
+    resp_legacy = OllamaProvider(legacy_cfg, transport=transport).generate(
+        LLMRequest(messages=[LLMMessage(role="user", content="hello")], force_json=True)
+    )
+    assert captured[-1]["think"] is True
+    assert resp_legacy.raw_metadata["thinking_mode"] == "enabled"

@@ -2,18 +2,23 @@
 	import {
 		BookOpen,
 		CheckCircle2,
+		Code,
+		Copy,
+		Download,
 		FileDiff,
 		Pencil,
 		RotateCcw,
 		Save,
 		XCircle
 	} from '@lucide/svelte';
-	import { toUserErrorMessage } from '$lib/errors';
 	import { toast } from 'svelte-sonner';
+	import ArtifactContentView from '$lib/components/ArtifactContentView.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import { computeJsonDiff, statusBadgeClass } from '$lib/diff';
+	import { toUserErrorMessage } from '$lib/errors';
+	import { appStore } from '$lib/state.svelte';
 	import type { AgentArtifact, Approval, ApprovalStatus, SourceReference } from '$lib/types';
 
 	interface Props {
@@ -34,6 +39,7 @@
 	let selectedId = $state('');
 	let compareId = $state('');
 	let editMode = $state(false);
+	let showRawJson = $state(false);
 	let editJson = $state('');
 	let reviewerNotes = $state('');
 	let answers = $state<Record<string, string>>({});
@@ -117,6 +123,34 @@
 			busy = false;
 		}
 	}
+
+	async function downloadMarkdown() {
+		if (!activeArtifact) return;
+		try {
+			const md = await appStore.client.exportArtifactMarkdown(activeArtifact.id);
+			const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `${activeArtifact.artifact_type}-v${activeArtifact.version}.md`;
+			a.click();
+			URL.revokeObjectURL(url);
+			toast.success('Markdown report downloaded');
+		} catch (err) {
+			toast.error(toUserErrorMessage(err, 'Failed to export Markdown'));
+		}
+	}
+
+	async function copyMarkdown() {
+		if (!activeArtifact) return;
+		try {
+			const md = await appStore.client.exportArtifactMarkdown(activeArtifact.id);
+			await navigator.clipboard.writeText(md);
+			toast.success('Markdown copied to clipboard');
+		} catch (err) {
+			toast.error(toUserErrorMessage(err, 'Failed to copy Markdown'));
+		}
+	}
 </script>
 
 <Card class="stack">
@@ -157,6 +191,25 @@
 						{/each}
 					</select>
 				</label>
+			{/if}
+
+			{#if !editMode}
+				<Button
+					variant="secondary"
+					size="sm"
+					onclick={() => (showRawJson = !showRawJson)}
+				>
+					<Code class="h-3.5 w-3.5" />
+					{showRawJson ? 'Formatted View' : 'Raw JSON'}
+				</Button>
+				<Button variant="secondary" size="sm" onclick={copyMarkdown}>
+					<Copy class="h-3.5 w-3.5" />
+					Copy .md
+				</Button>
+				<Button variant="secondary" size="sm" onclick={downloadMarkdown}>
+					<Download class="h-3.5 w-3.5" />
+					Export .md
+				</Button>
 			{/if}
 
 			{#if activeArtifact.status !== 'superseded' && !editMode}
@@ -204,8 +257,13 @@
 					</Button>
 				</div>
 			</div>
-		{:else}
+		{:else if showRawJson}
 			<pre class="code">{JSON.stringify(activeArtifact.content, null, 2)}</pre>
+		{:else}
+			<ArtifactContentView
+				artifactType={activeArtifact.artifact_type}
+				content={activeArtifact.content}
+			/>
 		{/if}
 
 		{#if sourceRefs.length > 0}

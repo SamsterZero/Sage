@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 
 from sage.api.deps import get_client_service, verify_api_key
@@ -20,11 +20,29 @@ router = APIRouter(
 class ClientCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     notes: str | None = None
+    workspace_id: str | None = None
 
 
 class ClientUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     notes: str | None = None
+    workspace_id: str | None = None
+
+
+@router.get("/clients", response_model=list[Client])
+def list_all_clients(
+    svc: Annotated[ClientService, Depends(get_client_service)],
+    workspace_id: Annotated[str | None, Query()] = None,
+) -> list[Client]:
+    return svc.list_all(workspace_id=workspace_id)
+
+
+@router.post("/clients", response_model=Client, status_code=status.HTTP_201_CREATED)
+def create_standalone_client(
+    body: ClientCreateRequest,
+    svc: Annotated[ClientService, Depends(get_client_service)],
+) -> Client:
+    return svc.create(workspace_id=body.workspace_id, name=body.name, notes=body.notes)
 
 
 @router.get("/workspaces/{workspace_id}/clients", response_model=list[Client])
@@ -62,7 +80,14 @@ def update_client(
     body: ClientUpdateRequest,
     svc: Annotated[ClientService, Depends(get_client_service)],
 ) -> Client:
-    return svc.update(client_id, name=body.name, notes=body.notes)
+    update_workspace = "workspace_id" in body.model_fields_set
+    return svc.update(
+        client_id,
+        name=body.name,
+        notes=body.notes,
+        workspace_id=body.workspace_id,
+        update_workspace=update_workspace,
+    )
 
 
 @router.delete("/clients/{client_id}", status_code=status.HTTP_204_NO_CONTENT)

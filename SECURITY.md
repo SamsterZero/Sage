@@ -13,8 +13,8 @@ SAGE is designed as a local-first application that can also be deployed for indi
 - Model configuration endpoints validate that URLs use `http` or `https`, specify a valid port (`1..65535`), contain no embedded credentials, and target a host listed in `SAGE_ALLOWED_MODEL_HOSTS` (default: `localhost,127.0.0.1,::1,ollama` plus `SAGE_OLLAMA_ENDPOINT`).
 
 ### Integration Secret Management
-- Secrets (API keys, webhook tokens, passwords) are **never** stored in SQLite (`integration_configurations.config_json`).
-- SQLite stores only an opaque `secret_ref` resolved at runtime in this order:
+- Secrets (API keys, webhook tokens, passwords) are **never** stored in PostgreSQL (`integration_configurations.config_json` / `model_configurations`).
+- PostgreSQL stores only an opaque `secret_ref` resolved at runtime in this order:
 
 ```mermaid
 flowchart LR

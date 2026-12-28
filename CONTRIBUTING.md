@@ -37,6 +37,6 @@ flowchart LR
 ## Code & Documentation Standards
 
 - Keep the agent harness independent of FastAPI and model providers.
-- Preserve database normalization, SQLite `CHECK` constraints, and `PRAGMA foreign_keys = ON;` on every connection.
-- Never store secrets in SQLite or commit `.env` files.
+- Preserve database normalization, PostgreSQL `ENUM` / `CHECK` constraints, compact native column types (`UUID`, `BYTEA`, `BOOLEAN`, `TIMESTAMPTZ`, `JSONB`), and foreign-key integrity.
+- Never store secrets in PostgreSQL or commit `.env` files.
 - Use **Mermaid diagrams** rather than raw code blocks in Markdown documentation.

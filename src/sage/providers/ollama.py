@@ -27,6 +27,44 @@ OLLAMA_DEFAULT_CAPABILITIES = ProviderCapabilities(
     model_discovery=True,
 )
 
+_THINKING_MODES = {"auto", "enabled", "disabled"}
+_AUTO_DISABLE_STRUCTURED_THINKING_TAGS = ("qwen3", "deepseek-r1")
+
+
+def get_configured_thinking_mode(config: ModelConfiguration) -> str:
+    """Return the normalized configured thinking mode ('auto', 'enabled', 'disabled')."""
+    raw = config.provider_config.get("thinking_mode")
+    if isinstance(raw, str):
+        normalized = raw.strip().lower()
+        if normalized in _THINKING_MODES:
+            return normalized
+    if "think" in config.provider_config:
+        return "enabled" if bool(config.provider_config["think"]) else "disabled"
+    return "auto"
+
+
+def resolve_ollama_thinking_mode(
+    config: ModelConfiguration,
+    *,
+    structured_output: bool = False,
+) -> tuple[str, bool | None]:
+    """Resolve effective thinking mode label and Ollama `think` payload value.
+
+    Returns:
+        `(effective_mode, think_value)` where `think_value` is `True`, `False`,
+        or `None` when omitted so Ollama follows the model's own defaults.
+    """
+    configured = get_configured_thinking_mode(config)
+    if configured == "enabled":
+        return "enabled", True
+    if configured == "disabled":
+        return "disabled", False
+    if structured_output and any(
+        tag in config.model_identifier.lower() for tag in _AUTO_DISABLE_STRUCTURED_THINKING_TAGS
+    ):
+        return "disabled", False
+    return "default", None
+
 
 class OllamaProvider:
     """HTTP adapter for Ollama (/api/tags, /api/chat, /api/pull)."""
@@ -39,22 +77,27 @@ class OllamaProvider:
         self._config = config
         self._endpoint = config.endpoint.rstrip("/")
         self._transport = transport
+        self._http_client: httpx.Client | None = None
+
+    def _get_client(self) -> httpx.Client:
+        if self._http_client is None or self._http_client.is_closed:
+            self._http_client = httpx.Client(
+                base_url=self._endpoint,
+                transport=self._transport,
+            )
+        return self._http_client
+
+    def close(self) -> None:
+        if self._http_client is not None and not self._http_client.is_closed:
+            self._http_client.close()
 
     def capabilities(self) -> ProviderCapabilities:
         return OLLAMA_DEFAULT_CAPABILITIES
 
-    def _client(self, timeout: float) -> httpx.Client:
-        return httpx.Client(
-            base_url=self._endpoint,
-            timeout=timeout,
-            transport=self._transport,
-        )
-
     def list_models(self) -> list[str]:
         try:
-            with self._client(timeout=5.0) as client:
-                resp = client.get("/api/tags")
-                resp.raise_for_status()
+            resp = self._get_client().get("/api/tags", timeout=5.0)
+            resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise raise_for_http_error(exc, f"Failed to query Ollama at {self._endpoint}") from exc
 
@@ -123,12 +166,12 @@ class OllamaProvider:
         if not model_identifier.strip():
             raise ValidationError("model_identifier cannot be empty")
         try:
-            with self._client(timeout=600.0) as client:
-                resp = client.post(
-                    "/api/pull",
-                    json={"name": model_identifier, "stream": False},
-                )
-                resp.raise_for_status()
+            resp = self._get_client().post(
+                "/api/pull",
+                json={"name": model_identifier, "stream": False},
+                timeout=600.0,
+            )
+            resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise raise_for_http_error(
                 exc, f"Failed to pull model '{model_identifier}' from {self._endpoint}"
@@ -160,10 +203,21 @@ class OllamaProvider:
         elif request.force_json:
             payload["format"] = "json"
 
+        structured_output = request.json_schema is not None or request.force_json
+        effective_thinking_mode, think_value = resolve_ollama_thinking_mode(
+            self._config,
+            structured_output=structured_output,
+        )
+        if think_value is not None:
+            payload["think"] = think_value
+
         try:
-            with self._client(timeout=request.timeout_seconds) as client:
-                resp = client.post("/api/chat", json=payload)
-                resp.raise_for_status()
+            resp = self._get_client().post(
+                "/api/chat",
+                json=payload,
+                timeout=request.timeout_seconds,
+            )
+            resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise raise_for_http_error(
                 exc, f"Ollama generation failed for '{self._config.model_identifier}'"
@@ -197,5 +251,6 @@ class OllamaProvider:
             raw_metadata={
                 "done_reason": data.get("done_reason"),
                 "provider_type": ProviderType.OLLAMA.value,
+                "thinking_mode": effective_thinking_mode,
             },
         )

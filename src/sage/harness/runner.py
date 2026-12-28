@@ -6,12 +6,14 @@ import json
 import re
 from typing import Any, cast
 
+from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 
 from sage.agents.base import AgentContext, BaseAgent
 from sage.core.exceptions import ProviderError, StorageError, ValidationError
 from sage.core.logging import get_logger
 from sage.core.security import new_id, utc_now_iso
+from sage.domain.contracts import SourceReference
 from sage.domain.entities import (
     AgentArtifact,
     AgentExecution,
@@ -25,10 +27,12 @@ from sage.domain.enums import (
     ArtifactCreator,
     ArtifactStatus,
     ExecutionStatus,
+    ProviderType,
     RunStatus,
 )
 from sage.harness.state_machine import next_stage
 from sage.providers.base import LLMMessage, ModelProvider
+from sage.providers.ollama import get_configured_thinking_mode, resolve_ollama_thinking_mode
 from sage.storage.repositories import (
     AgentArtifactRepository,
     AgentExecutionRepository,
@@ -53,6 +57,47 @@ def extract_json_object(raw_text: str) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise ValidationError("Model output JSON must be an object")
     return cast(dict[str, Any], parsed)
+
+
+def _iter_source_references(value: object) -> list[SourceReference]:
+    refs: list[SourceReference] = []
+    if isinstance(value, SourceReference):
+        refs.append(value)
+    elif isinstance(value, BaseModel):
+        for field_name in type(value).model_fields:
+            refs.extend(_iter_source_references(getattr(value, field_name)))
+    elif isinstance(value, list):
+        for item in cast(list[object], value):
+            refs.extend(_iter_source_references(item))
+    return refs
+
+
+def validate_source_references(validated: BaseModel, context: AgentContext) -> None:
+    """Reject fabricated or mismatched SourceReference entries against supplied chunks."""
+    refs = _iter_source_references(validated)
+    if not refs:
+        return
+
+    source_name_by_id = {s.id: s.name for s in context.sources}
+    valid_chunks: dict[tuple[str, int], str] = {
+        (chunk.source_id, chunk.id): source_name_by_id.get(chunk.source_id, "unknown")
+        for chunk in context.chunks
+        if chunk.id is not None
+    }
+
+    for ref in refs:
+        key = (ref.source_id, ref.chunk_id)
+        expected_name = valid_chunks.get(key)
+        if expected_name is None:
+            raise ValidationError(
+                f"Invalid source reference: source_id={ref.source_id!r}, "
+                f"chunk_id={ref.chunk_id} was not provided in context"
+            )
+        if ref.source_name != expected_name:
+            raise ValidationError(
+                f"Mismatched source_name for source_id={ref.source_id!r}, "
+                f"chunk_id={ref.chunk_id}: expected {expected_name!r}, got {ref.source_name!r}"
+            )
 
 
 class HarnessRunner:
@@ -80,6 +125,18 @@ class HarnessRunner:
         provider: ModelProvider,
         model_config: ModelConfiguration,
     ) -> AgentArtifact:
+        input_ids = [a.id for a in context.input_artifacts]
+        base_request = agent.build_request(context)
+        structured_output = base_request.json_schema is not None or base_request.force_json
+        if model_config.provider_type == ProviderType.OLLAMA:
+            configured_thinking_mode = get_configured_thinking_mode(model_config)
+            effective_thinking_mode, _ = resolve_ollama_thinking_mode(
+                model_config,
+                structured_output=structured_output,
+            )
+        else:
+            configured_thinking_mode = "unsupported"
+            effective_thinking_mode = "unsupported"
         model_snapshot: dict[str, Any] = {
             "id": model_config.id,
             "name": model_config.name,
@@ -89,9 +146,9 @@ class HarnessRunner:
             "model_identifier": model_config.model_identifier,
             "context_window": model_config.context_window,
             "generation_params": model_config.generation_params,
+            "thinking_mode": configured_thinking_mode,
+            "effective_thinking_mode": effective_thinking_mode,
         }
-        input_ids = [a.id for a in context.input_artifacts]
-        base_request = agent.build_request(context)
         last_error = "Unknown execution failure"
 
         for attempt in range(1, self._max_attempts + 1):
@@ -128,6 +185,7 @@ class HarnessRunner:
                 response = provider.generate(request)
                 raw_dict = extract_json_object(response.content)
                 validated = agent.output_model.model_validate(raw_dict)
+                validate_source_references(validated, context)
 
                 finished_at = utc_now_iso()
                 self._executions.update(
@@ -145,19 +203,20 @@ class HarnessRunner:
                 artifact_status = (
                     ArtifactStatus.APPROVED if run.auto_advance else ArtifactStatus.PENDING_APPROVAL
                 )
-                artifact = AgentArtifact(
-                    id=new_id(),
-                    execution_id=exec_id,
-                    artifact_type=agent.artifact_type,
-                    version=self._artifacts.next_version(exec_id, agent.artifact_type.value),
-                    parent_artifact_id=None,
-                    created_by=ArtifactCreator.AGENT,
-                    schema_version=str(getattr(validated, "schema_version", "1.0")),
-                    content=validated.model_dump(mode="json"),
-                    status=artifact_status,
-                    created_at=finished_at,
+                artifact = self._artifacts.create_next_version(
+                    AgentArtifact(
+                        id=new_id(),
+                        execution_id=exec_id,
+                        artifact_type=agent.artifact_type,
+                        version=1,
+                        parent_artifact_id=None,
+                        created_by=ArtifactCreator.AGENT,
+                        schema_version=str(getattr(validated, "schema_version", "1.0")),
+                        content=validated.model_dump(mode="json"),
+                        status=artifact_status,
+                        created_at=finished_at,
+                    )
                 )
-                self._artifacts.create(artifact)
 
                 if not run.auto_advance:
                     self._approvals.create(

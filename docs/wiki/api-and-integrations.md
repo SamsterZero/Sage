@@ -6,13 +6,13 @@
 sequenceDiagram
     participant Client as External Tool / MOM / UI
     participant API as FastAPI (/api/v1)
-    participant DB as SQLite + FileStore
+    participant DB as PostgreSQL + FileStore
     participant Worker as sage-worker
     participant Provider as AI Provider
 
     Client->>API: POST /integrations/mom/ingest
-    API->>DB: Save raw file + FTS5 chunks + optional AnalysisRun
-    Worker->>DB: Claim queued run (BEGIN IMMEDIATE)
+    API->>DB: Save raw file + TSVECTOR chunks + optional AnalysisRun
+    Worker->>DB: Claim queued run (FOR UPDATE SKIP LOCKED)
     Worker->>Provider: Generate structured JSON
     Worker->>DB: Save AgentArtifact + Pending Approval
     Client->>API: POST /approvals/{id}/decide (approved)
@@ -24,14 +24,14 @@ sequenceDiagram
 
 | Area | Endpoints | Purpose |
 |---|---|---|
-| Health | `GET /api/v1/health` | API, SQLite, and `PRAGMA foreign_keys` status |
+| Health | `GET /api/v1/health` | API and PostgreSQL connectivity status |
 | Workspaces | `GET/POST /workspaces`, `GET/PATCH/DELETE /workspaces/{id}` | Workspace lifecycle |
-| Clients | `GET/POST /workspaces/{id}/clients`, `GET/PATCH/DELETE /clients/{id}` | Client management within a workspace |
-| Projects | `GET/POST /workspaces/{id}/projects`, `GET/PATCH/DELETE /projects/{id}`, `GET /projects/{id}/export` | Project lifecycle and JSON/Markdown export |
+| Clients | `GET/POST /clients`, `GET/POST /workspaces/{id}/clients`, `GET/PATCH/DELETE /clients/{id}` | Optional client folder management and reparenting |
+| Projects | `GET/POST /projects`, `GET/POST /workspaces/{id}/projects`, `GET/PATCH/DELETE /projects/{id}`, `GET /projects/{id}/export` | Project lifecycle, reparenting, and JSON/Markdown export |
 | Problems | `POST /problems` | Zero-friction problem intake (auto workspace/project + multi-file upload) |
-| Sources | `GET/POST /projects/{id}/sources/manual`, `POST .../upload`, `GET .../search`, `GET/DELETE /sources/{id}` | Ingestion, deduplication, and FTS5 search |
+| Sources | `GET/POST /projects/{id}/sources/manual`, `POST .../upload`, `GET .../search`, `GET/DELETE /sources/{id}` | Ingestion, deduplication, and full-text search |
 | Models | `GET /models/providers`, `GET/POST /models`, `GET/PATCH/DELETE /models/{id}`, `POST .../health`, `GET .../discover`, `PUT /models/assignments/{agent}` | Multi-provider config, discovery, and per-agent assignment |
-| Analyses | `GET/POST /projects/{id}/analyses`, `GET /analyses/{id}`, `POST .../cancel`, `POST .../rollback` | Run orchestration and stage rollback |
+| Analyses | `GET/POST /projects/{id}/analyses`, `GET /analyses/{id}`, `GET /analyses/{id}/stream`, `POST .../cancel`, `POST .../rollback` | Run orchestration, live SSE updates, and stage rollback |
 | Artifacts & Approvals | `GET /artifacts/{id}`, `GET /artifacts/{id}/export`, `POST .../revise`, `POST /approvals/{id}/decide` | Versioned revisions, JSON/Markdown export, and human gates |
 | Integrations | `GET/POST /workspaces/{id}/integrations`, `GET/PATCH/DELETE /integrations/{id}`, `POST /integrations/mom/ingest` | Integration configs and MOM automation ingestion |
 

@@ -2,15 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+from collections.abc import AsyncGenerator
 from typing import Annotated
 
+import anyio
 from fastapi import APIRouter, Depends, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from sage.api.deps import get_analysis_service, verify_api_key
 from sage.domain.entities import AgentArtifact, AgentExecution, AnalysisRun, Approval
-from sage.domain.enums import AnalysisStage
+from sage.domain.enums import AnalysisStage, RunStatus
 from sage.services.analysis_service import AnalysisService
+
+_STREAM_POLL_INTERVAL_SECONDS = 1.0
+_STREAM_KEEPALIVE_TICKS = 15
+_ACTIVE_RUN_STATUSES = {RunStatus.QUEUED, RunStatus.RUNNING}
 
 router = APIRouter(
     tags=["analyses"],
@@ -82,6 +91,61 @@ def list_run_approvals(
     svc: Annotated[AnalysisService, Depends(get_analysis_service)],
 ) -> list[Approval]:
     return svc.list_approvals_by_run(run_id)
+
+
+@router.get("/analyses/{run_id}/stream")
+async def stream_analysis(
+    run_id: str,
+    svc: Annotated[AnalysisService, Depends(get_analysis_service)],
+) -> StreamingResponse:
+    """Stream run, execution, artifact, and approval updates over Server-Sent Events."""
+    # Validate existence eagerly so unknown run_id returns 404 instead of an empty stream.
+    svc.get_run(run_id)
+
+    def _load_snapshot() -> tuple[RunStatus, str]:
+        run = svc.get_run(run_id)
+        executions = svc.list_executions(run_id)
+        artifacts = svc.list_artifacts_by_run(run_id)
+        approvals = svc.list_approvals_by_run(run_id)
+        payload = {
+            "run": run.model_dump(mode="json"),
+            "executions": [e.model_dump(mode="json") for e in executions],
+            "artifacts": [a.model_dump(mode="json") for a in artifacts],
+            "approvals": [ap.model_dump(mode="json") for ap in approvals],
+        }
+        return run.status, json.dumps(payload, separators=(",", ":"), sort_keys=True)
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        last_payload: str | None = None
+        idle_ticks = 0
+        try:
+            while True:
+                run_status, serialized = await anyio.to_thread.run_sync(_load_snapshot)
+                if serialized != last_payload:
+                    last_payload = serialized
+                    idle_ticks = 0
+                    yield f"event: snapshot\ndata: {serialized}\n\n"
+                else:
+                    idle_ticks += 1
+                    if idle_ticks >= _STREAM_KEEPALIVE_TICKS:
+                        idle_ticks = 0
+                        yield ": keepalive\n\n"
+
+                if run_status not in _ACTIVE_RUN_STATUSES:
+                    break
+                await asyncio.sleep(_STREAM_POLL_INTERVAL_SECONDS)
+        except asyncio.CancelledError:
+            return
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/analyses/{run_id}/cancel", response_model=AnalysisRun)

@@ -34,6 +34,6 @@ USER sage
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"SAGE_PORT\", \"8000\")}/api/v1/health', timeout=3)"
 
 CMD ["sh", "-c", "exec uvicorn sage.api.app:create_app --factory --host \"${SAGE_HOST:-0.0.0.0}\" --port \"${SAGE_PORT:-8000}\""]

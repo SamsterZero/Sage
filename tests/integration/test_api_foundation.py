@@ -16,7 +16,12 @@ def test_api_health_and_crud_lifecycle(tmp_path: Path) -> None:
         # Health
         resp = client.get("/api/v1/health")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "ok", "database": "ok", "foreign_keys": True}
+        assert resp.json() == {
+            "status": "ok",
+            "database": "ok",
+            "backend": "postgresql",
+            "foreign_keys": True,
+        }
 
         # Default personal workspace seeded
         ws_list = client.get("/api/v1/workspaces").json()

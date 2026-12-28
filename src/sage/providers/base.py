@@ -24,7 +24,7 @@ class LLMRequest(BaseModel):
     force_json: bool = False
     temperature: float | None = None
     max_tokens: int | None = None
-    timeout_seconds: float = 120.0
+    timeout_seconds: float = 600.0
 
 
 class LLMResponse(BaseModel):

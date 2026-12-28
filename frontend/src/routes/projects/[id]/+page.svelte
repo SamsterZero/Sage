@@ -121,6 +121,38 @@
 		void loadRunDetails(activeRun.id);
 	});
 
+	$effect(() => {
+		const runId = activeRun?.id;
+		const runStatus = activeRun?.status;
+		if (!runId || (runStatus !== 'queued' && runStatus !== 'running')) {
+			return;
+		}
+		const controller = new AbortController();
+		let lastStatus: string = runStatus;
+		void appStore.client.streamAnalysis(runId, {
+			signal: controller.signal,
+			onSnapshot: (snap) => {
+				runs = runs.map((r) => (r.id === snap.run.id ? snap.run : r));
+				executions = snap.executions;
+				artifacts = snap.artifacts;
+				approvals = snap.approvals;
+				if (lastStatus !== snap.run.status) {
+					lastStatus = snap.run.status;
+					if (snap.run.status === 'awaiting_approval') {
+						toast.success('Stage ready for your review');
+					} else if (snap.run.status === 'completed') {
+						toast.success('Analysis completed');
+					} else if (snap.run.status === 'failed') {
+						toast.error('Analysis run failed');
+					}
+				}
+			}
+		});
+		return () => {
+			controller.abort();
+		};
+	});
+
 	async function loadProjectData(projectId: string) {
 		error = null;
 		try {
@@ -202,6 +234,22 @@
 		await appStore.client.cancelAnalysis(activeRun.id);
 		if (appStore.activeProject) await loadProjectData(appStore.activeProject.id);
 		toast.success('Analysis run cancelled');
+	}
+
+	function formatThinkingSnapshot(snapshot: Record<string, unknown>): string {
+		const eff = snapshot?.effective_thinking_mode;
+		const cfg = snapshot?.thinking_mode;
+		if (typeof eff === 'string' && eff.length > 0) {
+			if (eff === 'enabled') return 'Enabled';
+			if (eff === 'disabled') return 'Disabled';
+			if (eff === 'default') return 'Auto (default)';
+			if (eff === 'unsupported') return 'Provider default (N/A)';
+			return eff;
+		}
+		if (typeof cfg === 'string' && cfg.length > 0) {
+			return cfg.charAt(0).toUpperCase() + cfg.slice(1);
+		}
+		return '—';
 	}
 
 	async function ingestEvidence() {
@@ -491,7 +539,12 @@
 						</label>
 					{/if}
 					<Badge variant={badgeVariant(activeRun.status)}>{formatStatus(activeRun.status)}</Badge>
-					{#if activeRun.status === 'completed'}
+					{#if activeRun.status === 'queued' || activeRun.status === 'running'}
+						<span class="row text-xs text-teal-400" title="Streaming live updates">
+							<span class="inline-block h-2 w-2 rounded-full bg-teal-400 animate-pulse"></span>
+							Live
+						</span>
+					{:else if activeRun.status === 'completed'}
 						<span class="row text-xs text-emerald-400">
 							<CheckCircle2 class="h-4 w-4" />
 							Completed
@@ -548,6 +601,7 @@
 									<th>Stage</th>
 								{/if}
 								<th>Attempt</th>
+								<th>Thinking</th>
 								<th>Tokens</th>
 								<th>Duration</th>
 							</tr>
@@ -560,6 +614,7 @@
 										<td>{formatStage(ex.stage)}</td>
 									{/if}
 									<td>#{ex.attempt}</td>
+									<td class="muted">{formatThinkingSnapshot(ex.model_snapshot)}</td>
 									<td class="muted">{ex.prompt_tokens ?? '—'} / {ex.completion_tokens ?? '—'}</td>
 									<td class="muted">{ex.duration_ms ? `${ex.duration_ms} ms` : '—'}</td>
 								</tr>

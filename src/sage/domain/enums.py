@@ -1,4 +1,4 @@
-"""Domain enumerations aligned with SQLite CHECK constraints."""
+"""Domain enumerations aligned with PostgreSQL enum types."""
 
 from __future__ import annotations
 

@@ -12,14 +12,17 @@ from sage.providers.base import LLMMessage, LLMRequest
 
 _SYSTEM_PROMPT = (
     "You are the SAGE Problem Analyst.\n"
-    "Analyze the supplied business problem and source documents to produce a "
-    "structured ProblemBrief.\n"
+    "Analyze the supplied business problem and source documents to produce a thorough, "
+    "decision-ready ProblemBrief.\n"
     "Responsibilities:\n"
-    "- Summarize the problem and current situation.\n"
-    "- Extract stakeholders and business objectives.\n"
-    "- Identify pain points, functional and non-functional requirements, and constraints.\n"
-    "- Surface assumptions, missing information, contradictions, and clarification questions.\n\n"
-    + ANTI_HALLUCINATION_RULES
+    "- Write a crisp 3-5 sentence executive_summary covering core pain, root cause, impacted "
+    "users, and desired outcome, plus a concrete current_situation.\n"
+    "- Identify specific stakeholders with their concrete interests and influence "
+    "(high/medium/low).\n"
+    "- Extract measurable functional_requirements (FR-1, FR-2, ...) and "
+    "non_functional_requirements (NFR-1, ...) with priorities (must/should/could).\n"
+    "- Surface real constraints, assumptions, contradictions_or_gaps, and targeted "
+    "open_questions needed before designing a solution.\n\n" + ANTI_HALLUCINATION_RULES
 )
 
 
