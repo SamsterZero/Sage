@@ -4,6 +4,11 @@ All notable changes to SAGE are documented in this file.
 
 ## Unreleased
 
+### Artifact UI, Performance & Compose Hardening
+- Added `ArtifactContentView.svelte` and updated `ArtifactPanel.svelte` + `api.ts` for structured UI rendering of `ProblemBrief`, `SolutionDesign` (with side-by-side **Solution Comparison** table), and `ImplementationPlan`, plus **Raw JSON / Formatted View** toggle and **Copy .md** / **Export .md** actions.
+- Improved agent prompt quality (`prompts.py`, `problem_analyst.py`, `solution_architect.py`, `implementation_planner.py`), cached compact JSON schemas (`separators=(",", ":")`), added bulk PostgreSQL `executemany` inserts (`PostgresSourceRepository`, `PostgresAgentExecutionRepository`), reused persistent `httpx.Client` in `OllamaProvider`, disabled `think` tokens on structured JSON for `qwen3`/`deepseek-r1`, and increased `LLMRequest.timeout_seconds` to `600.0`.
+- Updated `deploy/compose.yaml` to load root `.env` via `env_file`, start `ollama` by default (`cpus: "2.0"`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `http://ollama:11434`), and bind host ports to `127.0.0.1`; added `ProviderError` 502 handler in `app.py` and clear `NoKeyringError` handling in `SecretResolver`.
+
 ### PostgreSQL Storage Backend
 - Added `psycopg` + `psycopg-pool` PostgreSQL storage backend (`src/sage/storage/postgres/`) using compact native column types (`UUID`, `BYTEA` for 32-byte SHA-256 hashes, `BOOLEAN`, `TIMESTAMPTZ`, 16 PostgreSQL `ENUM` types, `SMALLINT`, `JSONB`, and generated `TSVECTOR` + `GIN` full-text search) plus `FOR UPDATE SKIP LOCKED` worker claiming.
 - Added `src/sage/storage/factory.py` (`create_database_manager`, `create_repositories`) and `SAGE_DATABASE_URL` in `Settings`, wired into `sage-api`, `sage-worker`, `/api/v1/health`, `deploy/compose.yaml` (`postgres:17-alpine`), and `.env.example` (preserving local SQLite fallback when `SAGE_DATABASE_URL` is unset).
