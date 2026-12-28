@@ -22,6 +22,7 @@ router = APIRouter(
 
 class ProjectCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=160)
+    workspace_id: str | None = None
     client_id: str | None = None
     description: str | None = None
 
@@ -30,7 +31,30 @@ class ProjectUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     description: str | None = None
     status: ProjectStatus | None = None
+    workspace_id: str | None = None
     client_id: str | None = None
+
+
+@router.get("/projects", response_model=list[Project])
+def list_all_projects(
+    svc: Annotated[ProjectService, Depends(get_project_service)],
+    workspace_id: Annotated[str | None, Query()] = None,
+    client_id: Annotated[str | None, Query()] = None,
+) -> list[Project]:
+    return svc.list_all(workspace_id=workspace_id, client_id=client_id)
+
+
+@router.post("/projects", response_model=Project, status_code=status.HTTP_201_CREATED)
+def create_standalone_project(
+    body: ProjectCreateRequest,
+    svc: Annotated[ProjectService, Depends(get_project_service)],
+) -> Project:
+    return svc.create(
+        workspace_id=body.workspace_id,
+        name=body.name,
+        client_id=body.client_id,
+        description=body.description,
+    )
 
 
 @router.get("/workspaces/{workspace_id}/projects", response_model=list[Project])
@@ -74,12 +98,15 @@ def update_project(
     body: ProjectUpdateRequest,
     svc: Annotated[ProjectService, Depends(get_project_service)],
 ) -> Project:
+    update_workspace = "workspace_id" in body.model_fields_set
     update_client = "client_id" in body.model_fields_set
     return svc.update(
         project_id,
         name=body.name,
         description=body.description,
         status=body.status,
+        workspace_id=body.workspace_id,
+        update_workspace=update_workspace,
         client_id=body.client_id,
         update_client=update_client,
     )

@@ -81,12 +81,20 @@ class WorkspaceService:
 
 
 class ClientService:
-    def __init__(self, repo: ClientRepository, workspace_repo: WorkspaceRepository) -> None:
+    def __init__(
+        self,
+        repo: ClientRepository,
+        workspace_repo: WorkspaceRepository,
+        project_repo: ProjectRepository | None = None,
+    ) -> None:
         self._repo = repo
         self._workspaces = workspace_repo
+        self._projects = project_repo
 
-    def create(self, workspace_id: str, name: str, notes: str | None = None) -> Client:
-        if self._workspaces.get(workspace_id) is None:
+    def create(
+        self, workspace_id: str | None = None, name: str = "", notes: str | None = None
+    ) -> Client:
+        if workspace_id is not None and self._workspaces.get(workspace_id) is None:
             raise NotFoundError(f"Workspace not found: {workspace_id}")
         ts = utc_now_iso()
         client = Client(
@@ -110,16 +118,47 @@ class ClientService:
             raise NotFoundError(f"Workspace not found: {workspace_id}")
         return self._repo.list_by_workspace(workspace_id)
 
-    def update(self, client_id: str, name: str | None = None, notes: str | None = None) -> Client:
+    def list_all(self, workspace_id: str | None = None) -> list[Client]:
+        if workspace_id is not None and self._workspaces.get(workspace_id) is None:
+            raise NotFoundError(f"Workspace not found: {workspace_id}")
+        return self._repo.list_all(workspace_id=workspace_id)
+
+    def update(
+        self,
+        client_id: str,
+        name: str | None = None,
+        notes: str | None = None,
+        workspace_id: str | None = None,
+        update_workspace: bool = False,
+    ) -> Client:
         existing = self.get(client_id)
+        new_workspace_id = workspace_id if update_workspace else existing.workspace_id
+        if (
+            update_workspace
+            and new_workspace_id is not None
+            and self._workspaces.get(new_workspace_id) is None
+        ):
+            raise NotFoundError(f"Workspace not found: {new_workspace_id}")
+        now = utc_now_iso()
         updated = existing.model_copy(
             update={
+                "workspace_id": new_workspace_id,
                 "name": name.strip() if name is not None else existing.name,
                 "notes": notes if notes is not None else existing.notes,
-                "updated_at": utc_now_iso(),
+                "updated_at": now,
             }
         )
-        return self._repo.update(updated)
+        saved = self._repo.update(updated)
+        if (
+            update_workspace
+            and new_workspace_id != existing.workspace_id
+            and self._projects is not None
+        ):
+            for proj in self._projects.list_all(client_id=client_id):
+                self._projects.update(
+                    proj.model_copy(update={"workspace_id": new_workspace_id, "updated_at": now})
+                )
+        return saved
 
     def delete(self, client_id: str) -> None:
         if not self._repo.delete(client_id):
@@ -139,23 +178,26 @@ class ProjectService:
 
     def create(
         self,
-        workspace_id: str,
-        name: str,
+        workspace_id: str | None = None,
+        name: str = "",
         client_id: str | None = None,
         description: str | None = None,
     ) -> Project:
-        if self._workspaces.get(workspace_id) is None:
+        if workspace_id is not None and self._workspaces.get(workspace_id) is None:
             raise NotFoundError(f"Workspace not found: {workspace_id}")
+        resolved_workspace_id = workspace_id
         if client_id is not None:
             client = self._clients.get(client_id)
             if client is None:
                 raise NotFoundError(f"Client not found: {client_id}")
-            if client.workspace_id != workspace_id:
+            if resolved_workspace_id is None:
+                resolved_workspace_id = client.workspace_id
+            elif client.workspace_id != resolved_workspace_id:
                 raise ValidationError("Client does not belong to the target workspace")
         ts = utc_now_iso()
         project = Project(
             id=new_id(),
-            workspace_id=workspace_id,
+            workspace_id=resolved_workspace_id,
             client_id=client_id,
             name=name.strip(),
             description=description,
@@ -176,25 +218,51 @@ class ProjectService:
             raise NotFoundError(f"Workspace not found: {workspace_id}")
         return self._repo.list_by_workspace(workspace_id, client_id=client_id)
 
+    def list_all(
+        self, workspace_id: str | None = None, client_id: str | None = None
+    ) -> list[Project]:
+        if workspace_id is not None and self._workspaces.get(workspace_id) is None:
+            raise NotFoundError(f"Workspace not found: {workspace_id}")
+        if client_id is not None and self._clients.get(client_id) is None:
+            raise NotFoundError(f"Client not found: {client_id}")
+        return self._repo.list_all(workspace_id=workspace_id, client_id=client_id)
+
     def update(
         self,
         project_id: str,
         name: str | None = None,
         description: str | None = None,
         status: ProjectStatus | None = None,
+        workspace_id: str | None = None,
+        update_workspace: bool = False,
         client_id: str | None = None,
         update_client: bool = False,
     ) -> Project:
         existing = self.get(project_id)
+        new_workspace_id = workspace_id if update_workspace else existing.workspace_id
+        if (
+            update_workspace
+            and new_workspace_id is not None
+            and self._workspaces.get(new_workspace_id) is None
+        ):
+            raise NotFoundError(f"Workspace not found: {new_workspace_id}")
+
         new_client_id = client_id if update_client else existing.client_id
-        if update_client and new_client_id is not None:
+        if new_client_id is not None:
             client = self._clients.get(new_client_id)
             if client is None:
                 raise NotFoundError(f"Client not found: {new_client_id}")
-            if client.workspace_id != existing.workspace_id:
+            if (
+                not update_workspace
+                and new_workspace_id is None
+                and client.workspace_id is not None
+            ):
+                new_workspace_id = client.workspace_id
+            elif client.workspace_id != new_workspace_id:
                 raise ValidationError("Client does not belong to the project's workspace")
         updated = existing.model_copy(
             update={
+                "workspace_id": new_workspace_id,
                 "name": name.strip() if name is not None else existing.name,
                 "description": description if description is not None else existing.description,
                 "status": status if status is not None else existing.status,

@@ -56,7 +56,7 @@ class MomIngestRequest(BaseModel):
 
 
 class MomIngestResponse(BaseModel):
-    workspace: Workspace
+    workspace: Workspace | None = None
     project: Project
     source: Source
     deduplicated: bool

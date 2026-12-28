@@ -20,6 +20,7 @@ from sage.ingestion.parsers.text_parsers import parse_markdown, parse_mom_json
 from sage.services.analysis_service import AnalysisService
 from sage.services.source_service import SourceService
 from sage.storage.repositories import (
+    ClientRepository,
     IntegrationConfigRepository,
     ProjectRepository,
     WorkspaceRepository,
@@ -58,7 +59,7 @@ def _validate_integration_config(value: object) -> None:
 
 @dataclass(frozen=True)
 class MomIngestResult:
-    workspace: Workspace
+    workspace: Workspace | None
     project: Project
     source: Source
     deduplicated: bool
@@ -74,6 +75,7 @@ class IntegrationService:
         sources: SourceService,
         analyses: AnalysisService,
         secret_resolver: SecretResolver | None = None,
+        clients: ClientRepository | None = None,
     ) -> None:
         self._repo = repo
         self._workspaces = workspaces
@@ -81,6 +83,7 @@ class IntegrationService:
         self._sources = sources
         self._analyses = analyses
         self._secrets = secret_resolver or SecretResolver()
+        self._clients = clients
 
     def list_by_workspace(self, workspace_id: str) -> list[IntegrationConfiguration]:
         if self._workspaces.get(workspace_id) is None:
@@ -279,15 +282,41 @@ class IntegrationService:
             parse_markdown(raw_bytes)
 
         created_project_id: str | None = None
+        workspace: Workspace | None = None
         if project_id:
             project = self._projects.get(project_id)
             if project is None:
                 raise NotFoundError(f"Project not found: {project_id}")
-            workspace = self._workspaces.get(project.workspace_id)
-            if workspace is None:
-                raise NotFoundError(f"Workspace not found: {project.workspace_id}")
+            if workspace_id is not None and project.workspace_id != workspace_id:
+                raise ValidationError("Project does not belong to the target workspace")
+            if client_id is not None and project.client_id != client_id:
+                raise ValidationError("Project does not belong to the target client")
+            if project.workspace_id is not None:
+                workspace = self._workspaces.get(project.workspace_id)
+                if workspace is None:
+                    raise NotFoundError(f"Workspace not found: {project.workspace_id}")
         else:
-            workspace = self._resolve_workspace(workspace_id)
+            resolved_client_id = client_id or None
+            resolved_workspace_id = workspace_id
+            if resolved_client_id is not None:
+                if self._clients is None:
+                    raise ValidationError("Client repository is unavailable for client validation")
+                client = self._clients.get(resolved_client_id)
+                if client is None:
+                    raise NotFoundError(f"Client not found: {resolved_client_id}")
+                if resolved_workspace_id is not None:
+                    if client.workspace_id != resolved_workspace_id:
+                        raise ValidationError("Client does not belong to the target workspace")
+                elif client.workspace_id is not None:
+                    resolved_workspace_id = client.workspace_id
+                else:
+                    # Standalone client (no workspace)
+                    resolved_workspace_id = None
+                    workspace = None
+
+            if resolved_client_id is None or resolved_workspace_id is not None:
+                workspace = self._resolve_workspace(resolved_workspace_id)
+
             derived_title = (project_title or "").strip()
             if not derived_title and transcript_json is not None:
                 raw_title = transcript_json.get("title") or transcript_json.get("meeting_title")
@@ -303,8 +332,8 @@ class IntegrationService:
             project = self._projects.create(
                 Project(
                     id=new_id(),
-                    workspace_id=workspace.id,
-                    client_id=client_id or None,
+                    workspace_id=workspace.id if workspace is not None else None,
+                    client_id=resolved_client_id,
                     name=derived_title,
                     created_at=ts,
                     updated_at=ts,

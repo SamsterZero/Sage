@@ -167,7 +167,7 @@ class PostgresClientRepository:
     def _row_to_entity(row: dict[str, Any]) -> Client:
         return Client(
             id=str(row["id"]),
-            workspace_id=str(row["workspace_id"]),
+            workspace_id=opt_uuid_str(row["workspace_id"]),
             name=str(row["name"]),
             notes=cast(str | None, row["notes"]),
             created_at=ts_iso(row["created_at"]),
@@ -208,17 +208,27 @@ class PostgresClientRepository:
             ).fetchall()
         return [self._row_to_entity(r) for r in rows]
 
+    def list_all(self, workspace_id: str | None = None) -> list[Client]:
+        if workspace_id is not None:
+            return self.list_by_workspace(workspace_id)
+        with self._db.connection() as conn:
+            rows = conn.execute("SELECT * FROM clients ORDER BY created_at ASC").fetchall()
+        return [self._row_to_entity(r) for r in rows]
+
     def update(self, client: Client) -> Client:
-        with self._db.transaction() as conn:
-            cur = conn.execute(
-                """
-                UPDATE clients SET name = %s, notes = %s, updated_at = %s
-                WHERE id = %s
-                """,
-                (client.name, client.notes, client.updated_at, client.id),
-            )
-            if cur.rowcount == 0:
-                raise NotFoundError(f"Client not found: {client.id}")
+        try:
+            with self._db.transaction() as conn:
+                cur = conn.execute(
+                    """
+                    UPDATE clients SET workspace_id = %s, name = %s, notes = %s, updated_at = %s
+                    WHERE id = %s
+                    """,
+                    (client.workspace_id, client.name, client.notes, client.updated_at, client.id),
+                )
+                if cur.rowcount == 0:
+                    raise NotFoundError(f"Client not found: {client.id}")
+        except psycopg.IntegrityError as exc:
+            raise ConflictError(f"Client update conflict: {exc}") from exc
         return client
 
     def delete(self, client_id: str) -> bool:
@@ -235,7 +245,7 @@ class PostgresProjectRepository:
     def _row_to_entity(row: dict[str, Any]) -> Project:
         return Project(
             id=str(row["id"]),
-            workspace_id=str(row["workspace_id"]),
+            workspace_id=opt_uuid_str(row["workspace_id"]),
             client_id=opt_uuid_str(row["client_id"]),
             name=str(row["name"]),
             description=cast(str | None, row["description"]),
@@ -293,16 +303,45 @@ class PostgresProjectRepository:
                 ).fetchall()
         return [self._row_to_entity(r) for r in rows]
 
+    def list_all(
+        self, workspace_id: str | None = None, client_id: str | None = None
+    ) -> list[Project]:
+        with self._db.connection() as conn:
+            if workspace_id is not None and client_id is not None:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM projects
+                    WHERE workspace_id = %s AND client_id = %s
+                    ORDER BY updated_at DESC
+                    """,
+                    (workspace_id, client_id),
+                ).fetchall()
+            elif workspace_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM projects WHERE workspace_id = %s ORDER BY updated_at DESC",
+                    (workspace_id,),
+                ).fetchall()
+            elif client_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM projects WHERE client_id = %s ORDER BY updated_at DESC",
+                    (client_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM projects ORDER BY updated_at DESC").fetchall()
+        return [self._row_to_entity(r) for r in rows]
+
     def update(self, project: Project) -> Project:
         try:
             with self._db.transaction() as conn:
                 cur = conn.execute(
                     """
                     UPDATE projects
-                    SET client_id = %s, name = %s, description = %s, status = %s, updated_at = %s
+                    SET workspace_id = %s, client_id = %s, name = %s,
+                        description = %s, status = %s, updated_at = %s
                     WHERE id = %s
                     """,
                     (
+                        project.workspace_id,
                         project.client_id,
                         project.name,
                         project.description,

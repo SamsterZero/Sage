@@ -1,4 +1,4 @@
-"""Normalized domain entity models matching the SQLite schema."""
+"""Normalized domain entity models matching the PostgreSQL schema."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ class Workspace(BaseModel):
 
 class Client(BaseModel):
     id: str
-    workspace_id: str
+    workspace_id: str | None = None
     name: str
     notes: str | None = None
     created_at: str
@@ -45,7 +45,7 @@ class Client(BaseModel):
 
 class Project(BaseModel):
     id: str
-    workspace_id: str
+    workspace_id: str | None = None
     client_id: str | None = None
     name: str
     description: str | None = None

@@ -70,7 +70,7 @@ def get_workspace_service(
 
 
 def get_client_service(repos: Annotated[RepositoryBundle, Depends(get_repos)]) -> ClientService:
-    return ClientService(repos.clients, repos.workspaces)
+    return ClientService(repos.clients, repos.workspaces, repos.projects)
 
 
 def get_project_service(repos: Annotated[RepositoryBundle, Depends(get_repos)]) -> ProjectService:
@@ -140,4 +140,5 @@ def get_integration_service(
         projects=repos.projects,
         sources=SourceService(repos.sources, repos.projects, filestore),
         analyses=get_analysis_service(repos),
+        clients=repos.clients,
     )
