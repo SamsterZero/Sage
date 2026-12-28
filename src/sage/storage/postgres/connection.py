@@ -86,7 +86,12 @@ class PostgresDatabaseManager:
                 )
 
             default_model = conn.execute(
-                "SELECT id FROM model_configurations WHERE is_default = TRUE LIMIT 1"
+                """
+                SELECT id, name, provider_type, endpoint
+                FROM model_configurations
+                WHERE is_default = TRUE
+                LIMIT 1
+                """
             ).fetchone()
             if default_model is None:
                 any_model = conn.execute("SELECT id FROM model_configurations LIMIT 1").fetchone()
@@ -113,6 +118,27 @@ class PostgresDatabaseManager:
                             ts,
                         ),
                     )
+            elif (
+                str(default_model["name"]) == "Default Local Ollama"
+                and str(default_model["provider_type"]) == "ollama"
+                and str(default_model["endpoint"])
+                in {
+                    "http://localhost:11434",
+                    "http://127.0.0.1:11434",
+                    "http://ollama:11434",
+                    "http://host.containers.internal:11434",
+                    "http://host.docker.internal:11434",
+                }
+                and str(default_model["endpoint"]) != settings.ollama_endpoint
+            ):
+                conn.execute(
+                    """
+                    UPDATE model_configurations
+                    SET endpoint = %s, updated_at = %s
+                    WHERE id = %s
+                    """,
+                    (settings.ollama_endpoint, ts, str(default_model["id"])),
+                )
 
     def health_check(self) -> bool:
         """Verify PostgreSQL connectivity."""

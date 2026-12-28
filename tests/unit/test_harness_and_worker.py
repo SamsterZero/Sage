@@ -40,7 +40,10 @@ from sage.worker.main import SageWorker
 @pytest.fixture(autouse=True)
 def _require_postgres(postgres_test_url: str | None) -> None:
     if not postgres_test_url:
-        pytest.skip("Requires PostgreSQL (testcontainers or SAGE_TEST_DATABASE_URL)")
+        pytest.fail("Requires PostgreSQL (testcontainers or SAGE_TEST_DATABASE_URL)")
+
+
+pytestmark = pytest.mark.postgres
 
 
 class _StubAgent:

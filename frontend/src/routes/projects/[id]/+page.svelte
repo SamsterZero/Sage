@@ -243,6 +243,7 @@
 			if (eff === 'enabled') return 'Enabled';
 			if (eff === 'disabled') return 'Disabled';
 			if (eff === 'default') return 'Auto (default)';
+			if (eff === 'unsupported') return 'Provider default (N/A)';
 			return eff;
 		}
 		if (typeof cfg === 'string' && cfg.length > 0) {

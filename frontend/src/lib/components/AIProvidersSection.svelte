@@ -334,7 +334,11 @@
 			? { ...(models.find((m) => m.id === editingId)?.provider_config ?? {}) }
 			: {};
 		delete existingConfig.think;
-		existingConfig.thinking_mode = thinkingMode;
+		if (providerType === 'ollama') {
+			existingConfig.thinking_mode = thinkingMode;
+		} else {
+			delete existingConfig.thinking_mode;
+		}
 		try {
 			if (editingId) {
 				await appStore.client.updateModel(editingId, {
@@ -567,7 +571,9 @@
 					{#if m.capabilities.streaming}
 						<Badge>Streaming</Badge>
 					{/if}
-					<Badge>{formatThinkingMode(getThinkingMode(m))}</Badge>
+					{#if m.provider_type === 'ollama'}
+						<Badge>{formatThinkingMode(getThinkingMode(m))}</Badge>
+					{/if}
 				</div>
 
 				{#if (discoveredMap[m.id] ?? []).length > 0}
@@ -708,14 +714,16 @@
 					placeholder={editingId ? 'Leave blank to keep existing key' : 'Stored in OS keyring (never logged)'}
 				/>
 			</label>
-			<label>
-				Thinking Mode
-				<select bind:value={thinkingMode}>
-					<option value="auto">Auto (default — model decides)</option>
-					<option value="enabled">Enabled (explicit reasoning)</option>
-					<option value="disabled">Disabled (skip reasoning)</option>
-				</select>
-			</label>
+			{#if providerType === 'ollama'}
+				<label>
+					Thinking Mode
+					<select bind:value={thinkingMode}>
+						<option value="auto">Auto (default — model decides)</option>
+						<option value="enabled">Enabled (explicit reasoning)</option>
+						<option value="disabled">Disabled (skip reasoning)</option>
+					</select>
+				</label>
+			{/if}
 		</div>
 
 		<div class="grid-2">

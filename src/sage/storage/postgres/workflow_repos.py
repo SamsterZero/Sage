@@ -302,6 +302,47 @@ class PostgresAgentArtifactRepository:
             raise ConflictError(f"Artifact constraint violation: {exc}") from exc
         return artifact
 
+    def create_next_version(self, artifact: AgentArtifact) -> AgentArtifact:
+        """Atomically allocate the next version for (execution_id, artifact_type) and insert."""
+        lock_key = f"artifact:{artifact.execution_id}:{artifact.artifact_type.value}"
+        try:
+            with self._db.transaction() as conn:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_key,))
+                row = conn.execute(
+                    """
+                    SELECT COALESCE(MAX(version), 0) + 1 AS next_v
+                    FROM agent_artifacts
+                    WHERE execution_id = %s AND artifact_type = %s
+                    """,
+                    (artifact.execution_id, artifact.artifact_type.value),
+                ).fetchone()
+                assert row is not None
+                next_v = int(row["next_v"])
+                conn.execute(
+                    """
+                    INSERT INTO agent_artifacts (
+                        id, execution_id, artifact_type, version, parent_artifact_id,
+                        created_by, schema_version, content_json, status, created_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        artifact.id,
+                        artifact.execution_id,
+                        artifact.artifact_type.value,
+                        next_v,
+                        artifact.parent_artifact_id,
+                        artifact.created_by.value,
+                        artifact.schema_version,
+                        Jsonb(artifact.content),
+                        artifact.status.value,
+                        artifact.created_at,
+                    ),
+                )
+        except psycopg.IntegrityError as exc:
+            raise ConflictError(f"Artifact constraint violation: {exc}") from exc
+        return artifact.model_copy(update={"version": next_v})
+
     def get(self, artifact_id: str) -> AgentArtifact | None:
         with self._db.connection() as conn:
             row = conn.execute(

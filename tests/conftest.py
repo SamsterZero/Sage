@@ -26,7 +26,7 @@ def _normalize_dsn(url: str) -> str:
     )
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def postgres_test_url() -> Generator[str | None, None, None]:
     """Provide a live PostgreSQL DSN via SAGE_TEST_DATABASE_URL or testcontainers."""
     # Ensure local .env SAGE_API_KEY does not leak into integration tests.
@@ -44,9 +44,14 @@ def postgres_test_url() -> Generator[str | None, None, None]:
 
         container = PostgresContainer("postgres:17-alpine")
         container.start()
-    except Exception:
-        yield None
-        return
+    except Exception as exc:
+        if os.environ.get("SAGE_ALLOW_SKIP_POSTGRES") == "1":
+            yield None
+            return
+        raise RuntimeError(
+            "PostgreSQL test database is unavailable. Set SAGE_TEST_DATABASE_URL or ensure "
+            "Docker/Podman is running for testcontainers."
+        ) from exc
 
     try:
         dsn = _normalize_dsn(container.get_connection_url())
@@ -58,13 +63,17 @@ def postgres_test_url() -> Generator[str | None, None, None]:
 
 
 @pytest.fixture(autouse=True)
-def _clean_postgres_between_tests(postgres_test_url: str | None) -> None:
-    """Truncate migrated tables between tests so each test starts cleanly."""
-    if not postgres_test_url:
+def _clean_postgres_between_tests(request: pytest.FixtureRequest) -> None:
+    """Truncate migrated tables between postgres-marked tests so each test starts cleanly."""
+    if "postgres" not in request.keywords:
         return
-    with psycopg.connect(postgres_test_url, autocommit=True) as conn:
+    dsn = request.getfixturevalue("postgres_test_url")
+    if not dsn:
+        return
+    with psycopg.connect(dsn, autocommit=True) as conn:
         exists = conn.execute("SELECT to_regclass('public.workspaces')").fetchone()
         if exists and exists[0] is not None:
             conn.execute(
-                "TRUNCATE TABLE workspaces, model_configurations, agent_model_assignments CASCADE"
+                "TRUNCATE TABLE workspaces, clients, projects, "
+                "model_configurations, agent_model_assignments CASCADE"
             )

@@ -42,7 +42,7 @@ from sage.worker.main import SageWorker
 
 def _require_pg(postgres_test_url: str | None) -> None:
     if not postgres_test_url:
-        pytest.skip("Requires PostgreSQL (testcontainers or SAGE_TEST_DATABASE_URL)")
+        pytest.fail("Requires PostgreSQL (testcontainers or SAGE_TEST_DATABASE_URL)")
 
 
 class _InMemorySecrets(SecretResolver):
@@ -217,6 +217,7 @@ def test_anthropic_and_gemini_adapters() -> None:
     assert gem_resp.content == '{"ok": 1}'
 
 
+@pytest.mark.postgres
 def test_auth_and_connection_errors_do_not_retry_in_harness(
     tmp_path: Path, postgres_test_url: str | None
 ) -> None:
@@ -284,6 +285,7 @@ def test_auth_and_connection_errors_do_not_retry_in_harness(
     assert openai_cfg.id
 
 
+@pytest.mark.postgres
 def test_model_service_secret_redaction_and_agent_assignments(
     tmp_path: Path, postgres_test_url: str | None
 ) -> None:

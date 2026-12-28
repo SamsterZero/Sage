@@ -38,6 +38,9 @@ packages = ["src/sage"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+    "postgres: tests requiring a live PostgreSQL database",
+]
 
 [tool.ruff]
 target-version = "py311"
