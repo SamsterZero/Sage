@@ -10,8 +10,7 @@
 		PlusCircle,
 		Settings,
 		Sparkles,
-		Sun,
-		Users
+		Sun
 	} from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { Toaster } from 'svelte-sonner';
@@ -25,12 +24,8 @@
 
 	const primaryNav = [
 		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
-		{ href: '/projects', label: 'Projects', icon: FolderKanban }
-	];
-
-	const adminNav = [
-		{ href: '/workspaces', label: 'Workspaces', icon: Layers },
-		{ href: '/clients', label: 'Clients', icon: Users }
+		{ href: '/projects', label: 'Projects', icon: FolderKanban },
+		{ href: '/workspaces', label: 'Workspaces & Clients', icon: Layers }
 	];
 
 	onMount(() => {
@@ -90,28 +85,6 @@
 						? page.url.pathname === '/'
 						: page.url.pathname.startsWith(item.href)) && 'active'
 				]}
-			>
-				<item.icon class="h-4 w-4 shrink-0" />
-				{#if !appStore.sidebarCollapsed}
-					<span>{item.label}</span>
-				{/if}
-			</a>
-		{/each}
-
-		{#if !appStore.sidebarCollapsed}
-			<div class="mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-				Administration
-			</div>
-		{:else}
-			<div class="my-2 w-8 border-t border-[var(--border)]"></div>
-		{/if}
-
-		{#each adminNav as item (item.href)}
-			<a
-				href={item.href}
-				title={item.label}
-				aria-label={item.label}
-				class={['nav-link', page.url.pathname === item.href && 'active']}
 			>
 				<item.icon class="h-4 w-4 shrink-0" />
 				{#if !appStore.sidebarCollapsed}
