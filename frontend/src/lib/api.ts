@@ -266,6 +266,19 @@ export function createSageClient(config: ClientConfig) {
 				method: 'POST',
 				body: JSON.stringify({ content })
 			}),
+		exportArtifactMarkdown: async (artifactId: string): Promise<string> => {
+			const headers = new Headers();
+			if (config.apiKey) {
+				headers.set('Authorization', `Bearer ${config.apiKey}`);
+			}
+			const resp = await fetch(`${base}/api/v1/artifacts/${artifactId}/export?format=markdown`, {
+				headers
+			});
+			if (!resp.ok) {
+				throw new ApiError(resp.status, `HTTP ${resp.status}`);
+			}
+			return resp.text();
+		},
 		decideApproval: (
 			approvalId: string,
 			body: {
