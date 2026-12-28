@@ -143,9 +143,30 @@ export function createSageClient(config: ClientConfig) {
 
 		listClients: (workspaceId: string) =>
 			request<Client[]>(`/api/v1/workspaces/${workspaceId}/clients`),
+		listAllClients: (workspaceId?: string) => {
+			const qs = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : '';
+			return request<Client[]>(`/api/v1/clients${qs}`);
+		},
 		createClient: (workspaceId: string, body: { name: string; notes?: string }) =>
 			request<Client>(`/api/v1/workspaces/${workspaceId}/clients`, {
 				method: 'POST',
+				body: JSON.stringify(body)
+			}),
+		createStandaloneClient: (body: {
+			name: string;
+			notes?: string;
+			workspace_id?: string | null;
+		}) =>
+			request<Client>('/api/v1/clients', {
+				method: 'POST',
+				body: JSON.stringify(body)
+			}),
+		updateClient: (
+			id: string,
+			body: { name?: string; notes?: string; workspace_id?: string | null }
+		) =>
+			request<Client>(`/api/v1/clients/${id}`, {
+				method: 'PATCH',
 				body: JSON.stringify(body)
 			}),
 		deleteClient: (id: string) => request<void>(`/api/v1/clients/${id}`, { method: 'DELETE' }),
@@ -153,6 +174,13 @@ export function createSageClient(config: ClientConfig) {
 		listProjects: (workspaceId: string, clientId?: string) => {
 			const qs = clientId ? `?client_id=${encodeURIComponent(clientId)}` : '';
 			return request<Project[]>(`/api/v1/workspaces/${workspaceId}/projects${qs}`);
+		},
+		listAllProjects: (filters?: { workspace_id?: string; client_id?: string }) => {
+			const params = new URLSearchParams();
+			if (filters?.workspace_id) params.set('workspace_id', filters.workspace_id);
+			if (filters?.client_id) params.set('client_id', filters.client_id);
+			const qs = params.toString();
+			return request<Project[]>(`/api/v1/projects${qs ? `?${qs}` : ''}`);
 		},
 		createProject: (
 			workspaceId: string,
@@ -162,12 +190,23 @@ export function createSageClient(config: ClientConfig) {
 				method: 'POST',
 				body: JSON.stringify(body)
 			}),
+		createStandaloneProject: (body: {
+			name: string;
+			workspace_id?: string | null;
+			client_id?: string | null;
+			description?: string;
+		}) =>
+			request<Project>('/api/v1/projects', {
+				method: 'POST',
+				body: JSON.stringify(body)
+			}),
 		updateProject: (
 			id: string,
 			body: {
 				name?: string;
 				description?: string;
 				status?: ProjectStatus;
+				workspace_id?: string | null;
 				client_id?: string | null;
 			}
 		) =>
