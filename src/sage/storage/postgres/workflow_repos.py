@@ -192,14 +192,15 @@ class PostgresAgentExecutionRepository:
                     execution.finished_at,
                 ),
             )
-            for art_id in input_artifact_ids:
-                conn.execute(
-                    """
-                    INSERT INTO agent_execution_inputs (execution_id, artifact_id)
-                    VALUES (%s, %s)
-                    """,
-                    (execution.id, art_id),
-                )
+            if input_artifact_ids:
+                with conn.cursor() as cur:
+                    cur.executemany(
+                        """
+                        INSERT INTO agent_execution_inputs (execution_id, artifact_id)
+                        VALUES (%s, %s)
+                        """,
+                        [(execution.id, art_id) for art_id in input_artifact_ids],
+                    )
         return execution
 
     def get(self, execution_id: str) -> AgentExecution | None:

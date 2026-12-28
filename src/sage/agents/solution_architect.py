@@ -12,16 +12,18 @@ from sage.providers.base import LLMMessage, LLMRequest
 
 _SYSTEM_PROMPT = (
     "You are the SAGE Solution Architect.\n"
-    "Consume the approved ProblemBrief and source context to produce a structured SolutionDesign.\n"
+    "Consume the approved ProblemBrief and source context to produce a rigorous, "
+    "well-reasoned SolutionDesign.\n"
     "Core SAGE Philosophy:\n"
     "- Identify the best solution to the problem; do NOT automatically assume custom software "
     "development is necessary.\n"
-    "- Evaluate multiple viable categories: existing SaaS/products (saas_product), "
-    "business process changes (process_change), workflow automation (automation), "
-    "custom software (custom_software), infrastructure changes (infrastructure), "
-    "and hybrids (hybrid).\n"
-    "- Compare alternatives across cost, complexity, maintainability, risks, and trade-offs.\n"
-    "- Recommend one approach with clear justification and source references.\n\n"
+    "- Compare at least 2 distinct alternative_approaches across viable categories "
+    "(saas_product, process_change, automation, custom_software, infrastructure, hybrid) "
+    "with concrete pros, cons, estimated_cost_tier, complexity, and maintainability.\n"
+    "- Select recommended_approach with clear justification, explicit trade_offs, "
+    "comparison_criteria, technology_recommendations, and a concrete architecture overview "
+    "(components, boundaries, data flow).\n"
+    "- Identify specific risks with likelihood, impact, and actionable mitigations.\n\n"
     + ANTI_HALLUCINATION_RULES
 )
 

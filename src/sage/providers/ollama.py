@@ -39,22 +39,27 @@ class OllamaProvider:
         self._config = config
         self._endpoint = config.endpoint.rstrip("/")
         self._transport = transport
+        self._http_client: httpx.Client | None = None
+
+    def _get_client(self) -> httpx.Client:
+        if self._http_client is None or self._http_client.is_closed:
+            self._http_client = httpx.Client(
+                base_url=self._endpoint,
+                transport=self._transport,
+            )
+        return self._http_client
+
+    def close(self) -> None:
+        if self._http_client is not None and not self._http_client.is_closed:
+            self._http_client.close()
 
     def capabilities(self) -> ProviderCapabilities:
         return OLLAMA_DEFAULT_CAPABILITIES
 
-    def _client(self, timeout: float) -> httpx.Client:
-        return httpx.Client(
-            base_url=self._endpoint,
-            timeout=timeout,
-            transport=self._transport,
-        )
-
     def list_models(self) -> list[str]:
         try:
-            with self._client(timeout=5.0) as client:
-                resp = client.get("/api/tags")
-                resp.raise_for_status()
+            resp = self._get_client().get("/api/tags", timeout=5.0)
+            resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise raise_for_http_error(exc, f"Failed to query Ollama at {self._endpoint}") from exc
 
@@ -123,12 +128,12 @@ class OllamaProvider:
         if not model_identifier.strip():
             raise ValidationError("model_identifier cannot be empty")
         try:
-            with self._client(timeout=600.0) as client:
-                resp = client.post(
-                    "/api/pull",
-                    json={"name": model_identifier, "stream": False},
-                )
-                resp.raise_for_status()
+            resp = self._get_client().post(
+                "/api/pull",
+                json={"name": model_identifier, "stream": False},
+                timeout=600.0,
+            )
+            resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise raise_for_http_error(
                 exc, f"Failed to pull model '{model_identifier}' from {self._endpoint}"
@@ -160,10 +165,22 @@ class OllamaProvider:
         elif request.force_json:
             payload["format"] = "json"
 
+        # Disable extended thinking tokens for structured JSON on thinking models (e.g. qwen3)
+        # unless explicitly enabled via provider_config["think"], avoiding heavy CPU burn.
+        if "think" in self._config.provider_config:
+            payload["think"] = bool(self._config.provider_config["think"])
+        elif (request.json_schema is not None or request.force_json) and any(
+            tag in self._config.model_identifier.lower() for tag in ("qwen3", "deepseek-r1")
+        ):
+            payload["think"] = False
+
         try:
-            with self._client(timeout=request.timeout_seconds) as client:
-                resp = client.post("/api/chat", json=payload)
-                resp.raise_for_status()
+            resp = self._get_client().post(
+                "/api/chat",
+                json=payload,
+                timeout=request.timeout_seconds,
+            )
+            resp.raise_for_status()
         except httpx.HTTPError as exc:
             raise raise_for_http_error(
                 exc, f"Ollama generation failed for '{self._config.model_identifier}'"

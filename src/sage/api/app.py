@@ -23,7 +23,7 @@ from sage.api.v1 import (
     workspaces,
 )
 from sage.core.config import Settings
-from sage.core.exceptions import ConflictError, NotFoundError, ValidationError
+from sage.core.exceptions import ConflictError, NotFoundError, ProviderError, ValidationError
 from sage.core.logging import configure_logging, get_logger
 from sage.storage.factory import create_database_manager
 from sage.storage.filestore import FileStore
@@ -77,6 +77,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def validation_handler(_: Request, exc: ValidationError) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(ProviderError)
+    async def provider_error_handler(_: Request, exc: ProviderError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_502_BAD_GATEWAY,
             content={"detail": str(exc)},
         )
 

@@ -724,24 +724,32 @@ class PostgresSourceRepository:
                         source.imported_at,
                     ),
                 )
-                for ch in chunks:
-                    row = conn.execute(
-                        """
-                        INSERT INTO source_chunks
-                            (source_id, chunk_index, content, location_json, token_estimate)
-                        VALUES (%s, %s, %s, %s, %s)
-                        RETURNING id
-                        """,
-                        (
-                            source.id,
-                            ch.chunk_index,
-                            ch.content,
-                            Jsonb(ch.location),
-                            ch.token_estimate,
-                        ),
-                    ).fetchone()
-                    assert row is not None
-                    stored_chunks.append(ch.model_copy(update={"id": int(row["id"])}))
+                if chunks:
+                    with conn.cursor() as cur:
+                        cur.executemany(
+                            """
+                            INSERT INTO source_chunks
+                                (source_id, chunk_index, content, location_json, token_estimate)
+                            VALUES (%s, %s, %s, %s, %s)
+                            RETURNING id
+                            """,
+                            [
+                                (
+                                    source.id,
+                                    ch.chunk_index,
+                                    ch.content,
+                                    Jsonb(ch.location),
+                                    ch.token_estimate,
+                                )
+                                for ch in chunks
+                            ],
+                            returning=True,
+                        )
+                        for ch in chunks:
+                            row = cur.fetchone()
+                            assert row is not None
+                            stored_chunks.append(ch.model_copy(update={"id": int(row["id"])}))
+                            cur.nextset()
         except psycopg.IntegrityError as exc:
             raise ConflictError(f"Duplicate or invalid source: {exc}") from exc
         return source, stored_chunks
