@@ -41,6 +41,13 @@ export interface ClientConfig {
 	apiKey?: string;
 }
 
+export interface AnalysisStreamSnapshot {
+	run: AnalysisRun;
+	executions: AgentExecution[];
+	artifacts: AgentArtifact[];
+	approvals: Approval[];
+}
+
 export function createSageClient(config: ClientConfig) {
 	const base = config.baseUrl.replace(/\/+$/, '');
 
@@ -253,6 +260,63 @@ export function createSageClient(config: ClientConfig) {
 		listRunArtifacts: (runId: string) =>
 			request<AgentArtifact[]>(`/api/v1/analyses/${runId}/artifacts`),
 		listRunApprovals: (runId: string) => request<Approval[]>(`/api/v1/analyses/${runId}/approvals`),
+		streamAnalysis: async (
+			runId: string,
+			handlers: {
+				onSnapshot: (snapshot: AnalysisStreamSnapshot) => void;
+				onError?: (err: Error) => void;
+				signal?: AbortSignal;
+			}
+		): Promise<void> => {
+			const headers = new Headers({ Accept: 'text/event-stream' });
+			if (config.apiKey) {
+				headers.set('Authorization', `Bearer ${config.apiKey}`);
+			}
+			try {
+				const resp = await fetch(`${base}/api/v1/analyses/${runId}/stream`, {
+					headers,
+					signal: handlers.signal
+				});
+				if (!resp.ok) {
+					throw new ApiError(resp.status, `Stream failed with HTTP ${resp.status}`);
+				}
+				if (!resp.body) {
+					return;
+				}
+				const reader = resp.body.getReader();
+				const decoder = new TextDecoder();
+				let buffer = '';
+				while (true) {
+					const { done, value } = await reader.read();
+					if (done) break;
+					buffer += decoder.decode(value, { stream: true });
+					const frames = buffer.split(/\r?\n\r?\n/);
+					buffer = frames.pop() ?? '';
+					for (const frame of frames) {
+						let eventName = 'message';
+						const dataLines: string[] = [];
+						for (const line of frame.split(/\r?\n/)) {
+							if (!line || line.startsWith(':')) continue;
+							if (line.startsWith('event:')) {
+								eventName = line.slice(6).trim();
+							} else if (line.startsWith('data:')) {
+								dataLines.push(line.slice(5).trimStart());
+							}
+						}
+						if (eventName === 'snapshot' && dataLines.length > 0) {
+							handlers.onSnapshot(JSON.parse(dataLines.join('\n')) as AnalysisStreamSnapshot);
+						}
+					}
+				}
+			} catch (err) {
+				if (err instanceof DOMException && err.name === 'AbortError') {
+					return;
+				}
+				if (handlers.onError) {
+					handlers.onError(err instanceof Error ? err : new Error(String(err)));
+				}
+			}
+		},
 		cancelAnalysis: (runId: string) =>
 			request<AnalysisRun>(`/api/v1/analyses/${runId}/cancel`, { method: 'POST' }),
 		rollbackAnalysis: (runId: string, target_stage: AnalysisStage) =>

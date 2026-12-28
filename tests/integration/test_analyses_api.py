@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -155,3 +156,21 @@ def test_analysis_approval_revision_and_rollback_api(tmp_path: Path) -> None:
         cancel_resp = client.post(f"/api/v1/analyses/{run_id}/cancel")
         assert cancel_resp.status_code == 200
         assert cancel_resp.json()["status"] == "cancelled"
+
+        # SSE stream returns 404 for unknown run and emits snapshot for existing run
+        missing_stream = client.get("/api/v1/analyses/00000000-0000-0000-0000-000000000000/stream")
+        assert missing_stream.status_code == 404
+
+        stream_resp = client.get(f"/api/v1/analyses/{run_id}/stream")
+        assert stream_resp.status_code == 200
+        assert stream_resp.headers["content-type"].startswith("text/event-stream")
+        assert stream_resp.headers.get("x-accel-buffering") == "no"
+        data_lines = [
+            line[5:].strip() for line in stream_resp.text.splitlines() if line.startswith("data:")
+        ]
+        assert len(data_lines) == 1
+        snap = json.loads(data_lines[0])
+        assert snap["run"]["id"] == run_id
+        assert snap["run"]["status"] == "cancelled"
+        assert len(snap["artifacts"]) == 3
+        assert len(snap["approvals"]) == 3
