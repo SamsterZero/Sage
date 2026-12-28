@@ -44,7 +44,7 @@ def sha256_text(text: str) -> str:
 
 
 class SecretResolver:
-    """Resolves opaque secret_ref keys without storing secrets in SQLite.
+    """Resolves opaque secret_ref keys without storing secrets in the database.
 
     Resolution order:
     1. Container secret file at ``<secrets_dir>/<secret_ref>`` (when safe filename)

@@ -24,7 +24,7 @@ ProviderFactory = Callable[[ModelConfiguration], ModelProvider]
 
 
 class SageWorker:
-    """Polls SQLite for queued runs and executes one stage at a time sequentially."""
+    """Polls PostgreSQL for queued runs and executes one stage at a time sequentially."""
 
     def __init__(
         self,

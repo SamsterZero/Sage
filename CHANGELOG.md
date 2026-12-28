@@ -15,7 +15,7 @@ All notable changes to SAGE are documented in this file.
 
 ### PostgreSQL Storage Backend
 - Added `psycopg` + `psycopg-pool` PostgreSQL storage backend (`src/sage/storage/postgres/`) using compact native column types (`UUID`, `BYTEA` for 32-byte SHA-256 hashes, `BOOLEAN`, `TIMESTAMPTZ`, 16 PostgreSQL `ENUM` types, `SMALLINT`, `JSONB`, and generated `TSVECTOR` + `GIN` full-text search) plus `FOR UPDATE SKIP LOCKED` worker claiming.
-- Added `src/sage/storage/factory.py` (`create_database_manager`, `create_repositories`) and `SAGE_DATABASE_URL` in `Settings`, wired into `sage-api`, `sage-worker`, `/api/v1/health`, `deploy/compose.yaml` (`postgres:17-alpine`), and `.env.example` (preserving local SQLite fallback when `SAGE_DATABASE_URL` is unset).
+- Added `src/sage/storage/factory.py` (`create_database_manager`, `create_repositories`) and `SAGE_DATABASE_URL` in `Settings`, wired into `sage-api`, `sage-worker`, `/api/v1/health`, `deploy/compose.yaml` (`postgres:17-alpine`), and `.env.example` (PostgreSQL is the sole database backend).
 
 ### Phase 8 — Containerization (Podman / OCI)
 - Added multi-stage OCI Containerfiles (`deploy/Containerfile.api`, `deploy/Containerfile.worker`, `deploy/Containerfile.ui`) running non-root with healthchecks and `deploy/nginx.conf` (`/api/` reverse proxy + static SPA fallback).
