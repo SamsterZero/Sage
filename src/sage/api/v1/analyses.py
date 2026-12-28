@@ -156,6 +156,14 @@ def cancel_analysis(
     return svc.cancel_run(run_id)
 
 
+@router.post("/analyses/{run_id}/retry", response_model=AnalysisRun)
+def retry_analysis(
+    run_id: str,
+    svc: Annotated[AnalysisService, Depends(get_analysis_service)],
+) -> AnalysisRun:
+    return svc.retry_run(run_id)
+
+
 @router.post("/analyses/{run_id}/rollback", response_model=AnalysisRun)
 def rollback_analysis(
     run_id: str,

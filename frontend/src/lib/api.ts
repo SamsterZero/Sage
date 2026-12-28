@@ -358,6 +358,8 @@ export function createSageClient(config: ClientConfig) {
 		},
 		cancelAnalysis: (runId: string) =>
 			request<AnalysisRun>(`/api/v1/analyses/${runId}/cancel`, { method: 'POST' }),
+		retryAnalysis: (runId: string) =>
+			request<AnalysisRun>(`/api/v1/analyses/${runId}/retry`, { method: 'POST' }),
 		rollbackAnalysis: (runId: string, target_stage: AnalysisStage) =>
 			request<AnalysisRun>(`/api/v1/analyses/${runId}/rollback`, {
 				method: 'POST',

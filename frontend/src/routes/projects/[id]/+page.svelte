@@ -181,6 +181,22 @@
 		}
 	}
 
+	async function retryFailedRun() {
+		const pid = appStore.activeProject?.id;
+		if (!pid || !activeRun) return;
+		busy = true;
+		try {
+			const retried = await appStore.client.retryAnalysis(activeRun.id);
+			selectedRunId = retried.id;
+			await loadProjectData(pid);
+			toast.success('Retrying run from current stage');
+		} catch (err) {
+			toast.error(toUserErrorMessage(err, 'Failed to retry analysis'));
+		} finally {
+			busy = false;
+		}
+	}
+
 	async function startNewRun(e: SubmitEvent) {
 		e.preventDefault();
 		const pid = appStore.activeProject?.id;
@@ -573,9 +589,14 @@
 									? "Couldn't connect to the model"
 									: 'Run failed'}
 						</strong>
-						<a href="/settings" class="text-xs font-medium text-[var(--accent)] underline">
-							AI Providers →
-						</a>
+						<div class="row" style="gap: 0.75rem;">
+							<Button variant="secondary" size="sm" onclick={retryFailedRun} disabled={busy}>
+								Retry Run
+							</Button>
+							<a href="/settings" class="text-xs font-medium text-[var(--accent)] underline">
+								AI Providers →
+							</a>
+						</div>
 					</div>
 					<details class="text-xs">
 						<summary class="cursor-pointer opacity-80 hover:opacity-100">Details</summary>
