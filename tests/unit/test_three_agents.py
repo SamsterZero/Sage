@@ -82,7 +82,7 @@ def test_three_agents_build_grounded_requests() -> None:
         assert "Never silently invent missing requirements" in req.system_prompt
         assert req.json_schema is not None
         user_prompt = req.messages[0].content
-        assert "source_id=src-1 chunk_id=42 source_name=ops_notes.md" in user_prompt
+        assert 'source_id="src-1" chunk_id="42" source_name="ops_notes.md"' in user_prompt
         assert "Finance spends 10 hours/week reconciling CSVs." in user_prompt
         assert "Budget cap?: Under $500/month" in user_prompt
         assert "Prefer no-code or SaaS if viable." in user_prompt
