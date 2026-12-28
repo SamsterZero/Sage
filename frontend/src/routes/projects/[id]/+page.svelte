@@ -353,8 +353,12 @@
 
 	const showAttemptStageCol = $derived(new Set(executions.map((e) => e.stage)).size > 1);
 
+	function isTimeoutError(msg: string): boolean {
+		return /timed?\s*out|timeout/i.test(msg);
+	}
+
 	function isConnectionError(msg: string): boolean {
-		return /connect|refused|timed?\s*out|unreachable|failed to query|errno/i.test(msg);
+		return !isTimeoutError(msg) && /connect|refused|unreachable|failed to query|errno/i.test(msg);
 	}
 
 	const solutionStageLocked = $derived(
@@ -563,9 +567,11 @@
 				<div class="error-banner stack" style="gap: 0.45rem;">
 					<div class="row" style="justify-content: space-between;">
 						<strong>
-							{isConnectionError(activeRun.error_message)
-								? "Couldn't connect to the model"
-								: 'Run failed'}
+							{isTimeoutError(activeRun.error_message)
+								? 'Model response timed out'
+								: isConnectionError(activeRun.error_message)
+									? "Couldn't connect to the model"
+									: 'Run failed'}
 						</strong>
 						<a href="/settings" class="text-xs font-medium text-[var(--accent)] underline">
 							AI Providers →

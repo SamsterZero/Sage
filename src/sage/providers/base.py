@@ -117,7 +117,13 @@ def raise_for_http_error(exc: httpx.HTTPError, context: str) -> ProviderError:
             error_kind=ProviderErrorKind.RESPONSE_ERROR.value,
             retryable=status_code >= 500,
         )
-    if isinstance(exc, (httpx.ConnectError, httpx.TimeoutException)):
+    if isinstance(exc, httpx.TimeoutException):
+        return ProviderError(
+            f"{context}: request timed out: {exc}",
+            error_kind=ProviderErrorKind.TIMEOUT.value,
+            retryable=False,
+        )
+    if isinstance(exc, httpx.ConnectError):
         return ProviderError(
             f"{context}: connection failed: {exc}",
             error_kind=ProviderErrorKind.CONNECTION.value,
