@@ -31,7 +31,7 @@ sequenceDiagram
 | Problems | `POST /problems` | Zero-friction problem intake (auto workspace/project + multi-file upload) |
 | Sources | `GET/POST /projects/{id}/sources/manual`, `POST .../upload`, `GET .../search`, `GET/DELETE /sources/{id}` | Ingestion, deduplication, and full-text search |
 | Models | `GET /models/providers`, `GET/POST /models`, `GET/PATCH/DELETE /models/{id}`, `POST .../health`, `GET .../discover`, `PUT /models/assignments/{agent}` | Multi-provider config, discovery, and per-agent assignment |
-| Analyses | `GET/POST /projects/{id}/analyses`, `GET /analyses/{id}`, `POST .../cancel`, `POST .../rollback` | Run orchestration and stage rollback |
+| Analyses | `GET/POST /projects/{id}/analyses`, `GET /analyses/{id}`, `GET /analyses/{id}/stream`, `POST .../cancel`, `POST .../rollback` | Run orchestration, live SSE updates, and stage rollback |
 | Artifacts & Approvals | `GET /artifacts/{id}`, `GET /artifacts/{id}/export`, `POST .../revise`, `POST /approvals/{id}/decide` | Versioned revisions, JSON/Markdown export, and human gates |
 | Integrations | `GET/POST /workspaces/{id}/integrations`, `GET/PATCH/DELETE /integrations/{id}`, `POST /integrations/mom/ingest` | Integration configs and MOM automation ingestion |
 

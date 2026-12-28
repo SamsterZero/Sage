@@ -24,6 +24,7 @@ stateDiagram-v2
 3. Choose a **Model Configuration** (or leave on **Default Model**).
 4. Keep **Auto-advance past approval gates** unchecked for human-in-the-loop review (recommended), or check it for unattended runs.
 5. Click **Queue Analysis Run**. Ensure `sage-worker` is running to claim and execute queued stages.
+6. While a run is `queued` or `running`, the workspace subscribes to live Server-Sent Events (`GET /api/v1/analyses/{run_id}/stream`) and updates run status, stage artifacts, approvals, and attempt metadata (including `effective_thinking_mode`) automatically without refreshing.
 
 ## Reviewing, Editing, and Comparing Artifacts
 

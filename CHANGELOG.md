@@ -4,6 +4,10 @@ All notable changes to SAGE are documented in this file.
 
 ## Unreleased
 
+### Live Streaming & Thinking Mode Controls
+- Added `GET /api/v1/analyses/{run_id}/stream` Server-Sent Events (SSE) endpoint (`src/sage/api/v1/analyses.py`) and `streamAnalysis` client subscription (`frontend/src/lib/api.ts`, `frontend/src/routes/projects/[id]/+page.svelte`) for automatic live updates during `queued`/`running` runs.
+- Exposed three-state **Thinking Mode** (`Auto`, `Enabled`, `Disabled`) in **Settings → AI Providers** (`AIProvidersSection.svelte`, `OllamaProvider`) and recorded `thinking_mode` + `effective_thinking_mode` in `AgentExecution.model_snapshot` (`HarnessRunner`) and the run attempts table.
+
 ### Artifact UI, Performance & Compose Hardening
 - Added `ArtifactContentView.svelte` and updated `ArtifactPanel.svelte` + `api.ts` for structured UI rendering of `ProblemBrief`, `SolutionDesign` (with side-by-side **Solution Comparison** table), and `ImplementationPlan`, plus **Raw JSON / Formatted View** toggle and **Copy .md** / **Export .md** actions.
 - Improved agent prompt quality (`prompts.py`, `problem_analyst.py`, `solution_architect.py`, `implementation_planner.py`), cached compact JSON schemas (`separators=(",", ":")`), added bulk PostgreSQL `executemany` inserts (`PostgresSourceRepository`, `PostgresAgentExecutionRepository`), reused persistent `httpx.Client` in `OllamaProvider`, disabled `think` tokens on structured JSON for `qwen3`/`deepseek-r1`, and increased `LLMRequest.timeout_seconds` to `600.0`.
