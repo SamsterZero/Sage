@@ -25,10 +25,12 @@ from sage.domain.enums import (
     ArtifactCreator,
     ArtifactStatus,
     ExecutionStatus,
+    ProviderType,
     RunStatus,
 )
 from sage.harness.state_machine import next_stage
 from sage.providers.base import LLMMessage, ModelProvider
+from sage.providers.ollama import get_configured_thinking_mode, resolve_ollama_thinking_mode
 from sage.storage.repositories import (
     AgentArtifactRepository,
     AgentExecutionRepository,
@@ -80,6 +82,19 @@ class HarnessRunner:
         provider: ModelProvider,
         model_config: ModelConfiguration,
     ) -> AgentArtifact:
+        input_ids = [a.id for a in context.input_artifacts]
+        base_request = agent.build_request(context)
+        structured_output = base_request.json_schema is not None or base_request.force_json
+        configured_thinking_mode = get_configured_thinking_mode(model_config)
+        if model_config.provider_type == ProviderType.OLLAMA:
+            effective_thinking_mode, _ = resolve_ollama_thinking_mode(
+                model_config,
+                structured_output=structured_output,
+            )
+        else:
+            effective_thinking_mode = (
+                configured_thinking_mode if configured_thinking_mode != "auto" else "default"
+            )
         model_snapshot: dict[str, Any] = {
             "id": model_config.id,
             "name": model_config.name,
@@ -89,9 +104,9 @@ class HarnessRunner:
             "model_identifier": model_config.model_identifier,
             "context_window": model_config.context_window,
             "generation_params": model_config.generation_params,
+            "thinking_mode": configured_thinking_mode,
+            "effective_thinking_mode": effective_thinking_mode,
         }
-        input_ids = [a.id for a in context.input_artifacts]
-        base_request = agent.build_request(context)
         last_error = "Unknown execution failure"
 
         for attempt in range(1, self._max_attempts + 1):

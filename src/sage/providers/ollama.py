@@ -27,6 +27,44 @@ OLLAMA_DEFAULT_CAPABILITIES = ProviderCapabilities(
     model_discovery=True,
 )
 
+_THINKING_MODES = {"auto", "enabled", "disabled"}
+_AUTO_DISABLE_STRUCTURED_THINKING_TAGS = ("qwen3", "deepseek-r1")
+
+
+def get_configured_thinking_mode(config: ModelConfiguration) -> str:
+    """Return the normalized configured thinking mode ('auto', 'enabled', 'disabled')."""
+    raw = config.provider_config.get("thinking_mode")
+    if isinstance(raw, str):
+        normalized = raw.strip().lower()
+        if normalized in _THINKING_MODES:
+            return normalized
+    if "think" in config.provider_config:
+        return "enabled" if bool(config.provider_config["think"]) else "disabled"
+    return "auto"
+
+
+def resolve_ollama_thinking_mode(
+    config: ModelConfiguration,
+    *,
+    structured_output: bool = False,
+) -> tuple[str, bool | None]:
+    """Resolve effective thinking mode label and Ollama `think` payload value.
+
+    Returns:
+        `(effective_mode, think_value)` where `think_value` is `True`, `False`,
+        or `None` when omitted so Ollama follows the model's own defaults.
+    """
+    configured = get_configured_thinking_mode(config)
+    if configured == "enabled":
+        return "enabled", True
+    if configured == "disabled":
+        return "disabled", False
+    if structured_output and any(
+        tag in config.model_identifier.lower() for tag in _AUTO_DISABLE_STRUCTURED_THINKING_TAGS
+    ):
+        return "disabled", False
+    return "default", None
+
 
 class OllamaProvider:
     """HTTP adapter for Ollama (/api/tags, /api/chat, /api/pull)."""
@@ -165,14 +203,13 @@ class OllamaProvider:
         elif request.force_json:
             payload["format"] = "json"
 
-        # Disable extended thinking tokens for structured JSON on thinking models (e.g. qwen3)
-        # unless explicitly enabled via provider_config["think"], avoiding heavy CPU burn.
-        if "think" in self._config.provider_config:
-            payload["think"] = bool(self._config.provider_config["think"])
-        elif (request.json_schema is not None or request.force_json) and any(
-            tag in self._config.model_identifier.lower() for tag in ("qwen3", "deepseek-r1")
-        ):
-            payload["think"] = False
+        structured_output = request.json_schema is not None or request.force_json
+        effective_thinking_mode, think_value = resolve_ollama_thinking_mode(
+            self._config,
+            structured_output=structured_output,
+        )
+        if think_value is not None:
+            payload["think"] = think_value
 
         try:
             resp = self._get_client().post(
@@ -214,5 +251,6 @@ class OllamaProvider:
             raw_metadata={
                 "done_reason": data.get("done_reason"),
                 "provider_type": ProviderType.OLLAMA.value,
+                "thinking_mode": effective_thinking_mode,
             },
         )

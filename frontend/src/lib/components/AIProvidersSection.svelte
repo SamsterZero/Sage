@@ -214,6 +214,24 @@
 	let secretRef = $state('');
 	let clearApiKey = $state(false);
 	let isDefault = $state(false);
+	let thinkingMode = $state<'auto' | 'enabled' | 'disabled'>('auto');
+
+	function getThinkingMode(cfg: ModelConfiguration): 'auto' | 'enabled' | 'disabled' {
+		const raw = cfg.provider_config?.thinking_mode;
+		if (raw === 'enabled' || raw === 'disabled' || raw === 'auto') {
+			return raw;
+		}
+		if (typeof cfg.provider_config?.think === 'boolean') {
+			return cfg.provider_config.think ? 'enabled' : 'disabled';
+		}
+		return 'auto';
+	}
+
+	function formatThinkingMode(mode: 'auto' | 'enabled' | 'disabled'): string {
+		if (mode === 'enabled') return 'Thinking: Enabled';
+		if (mode === 'disabled') return 'Thinking: Disabled';
+		return 'Thinking: Auto';
+	}
 
 	let error = $state<string | null>(null);
 	let busy = $state(false);
@@ -259,6 +277,7 @@
 		secretRef = '';
 		clearApiKey = false;
 		isDefault = models.length === 0;
+		thinkingMode = 'auto';
 		openDialog = true;
 	}
 
@@ -274,6 +293,7 @@
 		secretRef = cfg.secret_ref ?? '';
 		clearApiKey = false;
 		isDefault = cfg.is_default;
+		thinkingMode = getThinkingMode(cfg);
 		openDialog = true;
 	}
 
@@ -310,6 +330,11 @@
 		}
 		busy = true;
 		error = null;
+		const existingConfig = editingId
+			? { ...(models.find((m) => m.id === editingId)?.provider_config ?? {}) }
+			: {};
+		delete existingConfig.think;
+		existingConfig.thinking_mode = thinkingMode;
 		try {
 			if (editingId) {
 				await appStore.client.updateModel(editingId, {
@@ -322,11 +347,15 @@
 					is_default: parsed.data.is_default,
 					api_key: apiKey.trim() || undefined,
 					secret_ref: secretRef.trim() || undefined,
-					clear_api_key: clearApiKey
+					clear_api_key: clearApiKey,
+					provider_config: existingConfig
 				});
 				toast.success('Provider configuration updated');
 			} else {
-				await appStore.client.createModel(parsed.data);
+				await appStore.client.createModel({
+					...parsed.data,
+					provider_config: existingConfig
+				});
 				toast.success('Provider configuration added');
 			}
 			openDialog = false;
@@ -538,6 +567,7 @@
 					{#if m.capabilities.streaming}
 						<Badge>Streaming</Badge>
 					{/if}
+					<Badge>{formatThinkingMode(getThinkingMode(m))}</Badge>
 				</div>
 
 				{#if (discoveredMap[m.id] ?? []).length > 0}
@@ -679,8 +709,12 @@
 				/>
 			</label>
 			<label>
-				Context Window
-				<input type="number" min="512" bind:value={contextWindow} required />
+				Thinking Mode
+				<select bind:value={thinkingMode}>
+					<option value="auto">Auto (default — model decides)</option>
+					<option value="enabled">Enabled (explicit reasoning)</option>
+					<option value="disabled">Disabled (skip reasoning)</option>
+				</select>
 			</label>
 		</div>
 

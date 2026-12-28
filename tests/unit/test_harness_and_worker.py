@@ -152,6 +152,8 @@ def test_worker_retries_validation_error_and_records_snapshot(tmp_path: Path) ->
     assert execs[0].attempt == 1 and execs[0].status.value == "failed"
     assert execs[1].attempt == 2 and execs[1].status.value == "succeeded"
     assert execs[1].model_snapshot["model_identifier"] == "qwen3:4b"
+    assert execs[1].model_snapshot["thinking_mode"] == "auto"
+    assert execs[1].model_snapshot["effective_thinking_mode"] == "default"
 
 
 def test_worker_auto_advance_completes_all_stages(tmp_path: Path) -> None:
